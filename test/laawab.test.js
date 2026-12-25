@@ -53,7 +53,8 @@ test('turns speech into text and refuses anything that is not our recording', as
 test('makes a show, hangs it only with consent, and lets only its owner take it down', async () => {
   assert.equal((await post('/api/show', { ...story, story: 'short' })).status, 400);
   const made = await (await post('/api/show', story)).json();
-  assert.equal(made.lines.length, 5);
+  assert.equal(made.lines.length, 5); // the stand-in's first model gives a cut-off script, so this came from the second
+  assert.equal(made.title, 'Teen Baje Ka Bracket');
   assert.ok(made.lines.every((l) => l.audio === 'bXAz' && !('say' in l)));
   const voices = seen.filter((s) => s.path === '/text-to-speech').map((s) => s.body.speaker);
   assert.deepEqual([...voices].sort(), ['ishita', 'ishita', 'kavitha', 'ritu', 'sunny']);
@@ -89,7 +90,7 @@ test('drafts both posts from commits alone, with our tags and no others', async 
   const commits = [{ at: 'Sat, 3:12 am', text: 'fix bracket' }, { at: 'Sat, 3:40 am', text: 'fix the fix' }];
   const out = await (await post('/api/posts', { commits, postLanguage: 'en', days: 2, samples: 'I write short.' })).json();
   assert.equal(out.x, 'One missing bracket cost me three hours.\n\n@SarvamAI @SarvamForDevs #SarvamYearEndHackathon');
-  assert.equal(out.linkedin, 'I lost three hours to one bracket.\n\nIt works now.\n\n#SarvamAI #SarvamYearEndHackathon #BuildInPublic');
+  assert.equal(out.linkedin, 'I lost three hours to one bracket, and I looked everywhere else first.\n\nIt works now.\n\n#SarvamAI #SarvamYearEndHackathon #BuildInPublic');
   assert.deepEqual(out.plan, [{ format: 'The show, as a video', idea: 'Post the show and say which bracket it was.' }, { format: 'The comic, as four pictures', idea: 'Show the bug asking for rent.' }]);
   const sent = JSON.parse(seen.at(-1).body.messages[1].content);
   assert.deepEqual([sent.commits, sent.my_old_posts], [commits, 'I write short.']);

@@ -1,7 +1,7 @@
 // Stands in for api.sarvam.ai in tests only, with fixed answers.
 import http from 'node:http';
 export const seen = [];
-export const drafts = { x: 'One missing bracket cost me three hours. #winning @someone', linkedin: 'I lost three hours to one bracket.\n\n\n\nIt works now. #blessed', plan: ['Post the show and say which bracket it was.', 'Show the bug asking for rent.'] };
+export const drafts = { x: 'One missing bracket cost me three hours. #winning @someone', linkedin: 'I lost three hours to one bracket, and I looked everywhere else first.\n\n\n\nIt works now. #blessed', plan: ['Post the show and say which bracket it was.', 'Show the bug asking for rent.'] };
 export const script = { title: 'Teen Baje Ka Bracket', lines: [
   { who: 'you', say: 'रात के तीन बजे हैं। यह चल क्यों नहीं रहा?', caption: 'Raat ke teen baje hain. Yeh chal kyun nahin raha?' },
   { who: 'bug', beat: 'cut_in', say: 'क्योंकि मैं यहाँ रहता हूँ।', caption: 'Kyunki main yahan rehta hoon.' },
@@ -20,7 +20,8 @@ export async function startStub(audio) {
     const raw = Buffer.concat(chunks);
     const body = req.headers['content-type'].startsWith('application/json') ? JSON.parse(raw) : raw.toString('latin1');
     seen.push({ path: req.url, body });
-    const words = body.model === 'gemma4' ? 'Here it is:\n```json\n{"name": "Asha Rao", "handle": "@asha", "track": "post more online"}\n```' : JSON.stringify(body.response_format?.json_schema.name === 'posts' ? drafts : script);
+    const words = body.model === 'gemma4' ? 'Here it is:\n```json\n{"name": "Asha Rao", "handle": "@asha", "track": "post more online"}\n```' : body.messages?.[0].content.includes('[LINKEDIN]') ? `[X]\n${drafts.x}\n[LINKEDIN]\n${drafts.linkedin}\n[PLAN]\n${drafts.plan.map((i) => `- ${i}`).join('\n')}`
+      : body.model === 'glm5.3-flash' ? 'TITLE: cut o' : `**TITLE: ${script.title}**\n\n${script.lines.map((l) => `${l.who} | ${l.beat ?? 'normal'} | ${l.caption} | ${l.say}`).join('\n')}`;
     const out = req.url === '/speech-to-text' ? { transcript: 'Raat teen baje tak bug mila hi nahin, phir dekha bracket band nahin tha.', language_code: 'hi-IN' }
       : req.url === '/text-to-speech' ? { audios: [audio] } : { choices: [{ message: { content: words } }] };
     res.writeHead(200, { 'Content-Type': 'application/json' });

@@ -23,7 +23,7 @@ Your photo is never changed or animated. The card moves, not the face.
 |---|---|---|
 | Gemma 4 (Token Factory) | Reads the name and track printed on the card | `writer.js`, `readCard` |
 | Saaras v4 | Turns the spoken story into text | `sarvam.js`, `listen` |
-| Sarvam 105B | Writes the play, the post drafts and the daily ideas as strict JSON | `writer.js`, `writeShow`, `writePosts` |
+| GLM 5.3 Flash (Token Factory), with DeepSeek V4.1 Flash and Gemma 4 as understudies | Writes the play, the post drafts and the daily ideas | `writer.js`, `writeShow`, `writePosts` |
 | Bulbul v3 | Gives each character its own voice, pitch and pace | `sarvam.js`, `speak` |
 
 Code, not the model, decides what reaches the stage: at most three characters, ten short lines, and no unknown roles. The punchline is never cut.
@@ -44,6 +44,6 @@ Without a key you can still hang your card and watch a silent sample.
 
 Nothing is saved unless you hang a show. Then the card picture, title, name, track, captions and voices are kept, and anyone can see them. The browser that hung it can take it down, which deletes the files. `ADMIN_KEY` can take down any show.
 
-## Not checked yet
+## What has been checked
 
-Everything so far ran against stand-ins for Sarvam and GitHub. Real voices, script quality, waiting time and card reading still need testing.
+Scripts, post drafts, speech to text and voices have been run against the real Sarvam API. A show takes about 15 to 35 seconds to write and voice. The browser tests use a stand-in. Still to check: reading real Studio cards, real GitHub repos, phones, and every language other than Hindi, English and Tamil. Scripts can still slip in a detail you never mentioned, so watch the show before you post it.

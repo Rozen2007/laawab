@@ -85,8 +85,9 @@ export class Stage {
     for (const l of show.lines) {
       const sound = l.audio ? await this.ctx.decodeAudioData(Uint8Array.from(atob(l.audio), (c) => c.charCodeAt(0)).buffer) : null;
       if (lines.length) at += BEAT[l.beat] ?? BEAT.normal;
-      const long = sound ? sound.duration : 1.1 + l.caption.length * 0.05;
-      lines.push({ ...l, sound, levels: sound && loudness(sound), start: at, end: at + long });
+      const { from, to } = sound ? spoken(sound) : {};
+      const long = sound ? to - from : 1.1 + l.caption.length * 0.05;
+      lines.push({ ...l, sound, from, levels: sound && loudness(sound, from, to), start: at, end: at + long });
       at += long;
     }
     // Drums only play with voices: the silent sample stays silent.
@@ -189,7 +190,7 @@ export class Stage {
     }
     this.idle = false; this.draw(0); recorder?.start(1000);
     const zero = ctx.currentTime + 0.1;
-    const sources = [...show.lines, ...show.drums].filter((l) => l.sound).map((l) => { const s = ctx.createBufferSource(); s.buffer = l.sound; s.connect(out); s.start(zero + l.start); return s; });
+    const sources = [...show.lines, ...show.drums].filter((l) => l.sound).map((l) => { const s = ctx.createBufferSource(); s.buffer = l.sound; s.connect(out); s.start(zero + l.start, l.from ?? 0, l.from === undefined ? undefined : l.end - l.start); return s; });
     const ended = await new Promise((done) => {
       let live = true;
       this.halt = () => { live = false; done(false); };
@@ -233,9 +234,17 @@ export class Stage {
 
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
 
+/** Where the voice starts and stops, in seconds. The clips have quiet ends, which would ruin a quick reply. */
+function spoken(sound) {
+  const data = sound.getChannelData(0), loud = 0.02, margin = 0.06;
+  const first = data.findIndex((v) => Math.abs(v) > loud), last = data.findLastIndex((v) => Math.abs(v) > loud);
+  if (first < 0) return { from: 0, to: sound.duration };
+  return { from: Math.max(0, first / sound.sampleRate - margin), to: Math.min(sound.duration, last / sound.sampleRate + margin) };
+}
+
 /** How loud each thirtieth of a second is, from 0 to 1. Mouths follow this. */
-function loudness(sound) {
-  const data = sound.getChannelData(0), step = Math.floor(sound.sampleRate / 30), out = [];
+function loudness(sound, from, to) {
+  const data = sound.getChannelData(0).subarray(Math.floor(from * sound.sampleRate), Math.ceil(to * sound.sampleRate)), step = Math.floor(sound.sampleRate / 30), out = [];
   for (let i = 0; i < data.length; i += step) { let sum = 0; const end = Math.min(data.length, i + step); for (let j = i; j < end; j++) sum += data[j] ** 2; out.push(Math.sqrt(sum / (end - i))); }
   const top = Math.max(0.02, ...out);
   return out.map((v) => Math.min(1, (v / top) * 1.3));

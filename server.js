@@ -96,7 +96,7 @@ const routes = {
     const wav = await body(req);
     if (!isOurWav(wav)) throw new HttpError(400, 'Could not read that recording.');
     spend('calls', callLimit());
-    return { text: await listen(wav, ['Sarvam', 'Bulbul', 'Saaras', 'API key', 'hackathon', 'deadline', 'bug']) };
+    return { text: await listen(wav) };
   },
 
   async 'POST /api/show'({ req }) {
@@ -105,8 +105,8 @@ const routes = {
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     if (!Object.hasOwn(YOUR_VOICES, input.voice)) throw new HttpError(400, 'Please pick a voice.');
     spend('shows', Number(process.env.DAILY_SHOW_LIMIT || 80));
-    const script = await writeShow({ ...given, language: input.language });
-    const audio = await voiceAll(script.lines, input.language, YOUR_VOICES[input.voice]);
+    const script = await writeShow({ ...given, language: input.language, voice: input.voice });
+    const audio = await voiceAll(script.lines, input.language, YOUR_VOICES[input.voice].voice);
     const show = { title: script.title, name: given.name, track: given.track, lines: script.lines.map((line, i) => ({ ...line, audio: audio[i] })) };
     const id = store.newId();
     for (const [old, { at }] of recent) if (Date.now() - at > KEEP_MS) recent.delete(old);

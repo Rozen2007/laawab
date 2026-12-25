@@ -13,14 +13,13 @@ async function call(path, init, timeoutMs = 30_000) {
 const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const chat = async (body, timeoutMs) => (await call('/v2/chat/completions', json(body), timeoutMs)).choices[0].message.content;
 
-/** Saaras v4: speech to text. Detects the language and keeps English words in English letters. */
-export async function listen(wav, keyterms) {
+/** Saaras v4: speech to text. No keyterms: in testing they replaced words that were really spoken. */
+export async function listen(wav) {
   const form = new FormData();
   form.append('file', new Blob([wav], { type: 'audio/wav' }), 'story.wav');
   form.append('model', 'saaras:v4');
   form.append('mode', 'codemix');
   form.append('language_code', 'unknown');
-  form.append('keyterms', JSON.stringify(keyterms));
   return ((await call('/speech-to-text', { method: 'POST', body: form })).transcript || '').trim();
 }
 
@@ -30,12 +29,25 @@ export async function speak(text, language, voice) {
   return out.audios[0];
 }
 
-/** Sarvam 105B: an answer that has to match a schema. */
-export async function think(messages, name, schema) {
-  return JSON.parse(await chat({
-    model: 'sarvam-105b', messages, temperature: 0.8, max_tokens: 5000, reasoning_effort: 'low',
-    response_format: { type: 'json_schema', json_schema: { name, schema, strict: true } },
-  }, 60_000));
+/**
+ * Asks models on Sarvam's Token Factory in order, and returns the first answer that `read` accepts.
+ * Plain text on purpose: with a JSON schema the models skip their thinking, and long scripts came back cut off.
+ */
+export async function write(models, system, user, read) {
+  let problem;
+  for (const model of models) {
+    try {
+      const answer = await chat({
+        model, temperature: 0.8, max_tokens: 9000, ...(model === 'sarvam-105b' && { reasoning_effort: 'high' }),
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+      }, 45_000);
+      return read(answer ?? '');
+    } catch (err) {
+      console.error(`${model}: ${err.message}`);
+      problem = err;
+    }
+  }
+  throw problem;
 }
 
 /** Gemma 4 on Sarvam's Token Factory: looks at a picture and answers in words. */
