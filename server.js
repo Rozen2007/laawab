@@ -216,5 +216,5 @@ if (process.argv[1] === import.meta.filename) {
   await store.load();
   if (!process.env.SARVAM_API_KEY) console.warn('SARVAM_API_KEY is not set, so only the sample show will work.');
   const port = Number(process.env.PORT || 3000);
-  server.listen(port, () => console.log(`Nautanki is on http://localhost:${port}`));
+  server.listen(port, () => console.log(`Laawab is on http://localhost:${port}`));
 }

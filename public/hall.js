@@ -2,7 +2,7 @@ import { Stage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 const get = async (path, init) => { const res = await fetch(path, init); const out = await res.json(); if (!res.ok) throw new Error(out.error); return out; };
-const keyOf = (id) => { try { return localStorage.getItem(`nautanki:${id}`); } catch { return null; } };
+const keyOf = (id) => { try { return localStorage.getItem(`laawab:${id}`); } catch { return null; } };
 let stage, now;
 
 async function play() {
@@ -36,6 +36,6 @@ $('again').onclick = play;
 $('close').onclick = () => $('box').close();
 $('box').onclose = () => { now = null; stage.rest(); };
 $('down').onclick = async () => {
-  try { await get(`api/hall/${now}/remove`, { method: 'POST', body: JSON.stringify({ key: keyOf(now) }) }); localStorage.removeItem(`nautanki:${now}`); location.replace('hall'); } catch (err) { $('showStatus').textContent = err.message; }
+  try { await get(`api/hall/${now}/remove`, { method: 'POST', body: JSON.stringify({ key: keyOf(now) }) }); localStorage.removeItem(`laawab:${now}`); location.replace('hall'); } catch (err) { $('showStatus').textContent = err.message; }
 };
 if (shows.some((s) => s.id === location.hash.slice(1))) open(location.hash.slice(1));

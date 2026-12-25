@@ -3,7 +3,7 @@ import { ACTORS, dress, pose } from './actors.js';
 import { opening, punchline } from './drums.js';
 
 export const W = 1080, H = 1350;
-const INTRO = 1.25, OUTRO = 2.3;
+const INTRO = 1.25, OUTRO = 2.8;
 // Silence before a line, in seconds. Cutting in starts just before the last voice ends.
 const BEAT = { normal: 0.2, cut_in: -0.12, pause: 0.95 };
 const RED = '#b3172b', DEEP = '#7d0d20', SUN = '#ffc21a', INK = '#2a0a10', PAPER = '#fff6dc', TEAL = '#0b7a75';
@@ -41,7 +41,7 @@ export function plainCard(name, track) {
   const g = c.getContext('2d');
   g.fillStyle = PAPER; g.fillRect(0, 0, 600, 600);
   g.fillStyle = RED; g.fillRect(0, 0, 600, 170);
-  g.textAlign = 'center'; g.fillStyle = SUN; fit(g, 'Nautanki', 520, 92, 800); g.fillText('Nautanki', 300, 120);
+  g.textAlign = 'center'; g.fillStyle = SUN; fit(g, 'LAAWAB', 520, 92, 800); g.fillText('LAAWAB', 300, 118);
   g.fillStyle = INK; const who = name || 'Your name'; fit(g, who, 520, 92, 800); g.fillText(who, 300, 340);
   g.fillStyle = TEAL; const what = track || 'Year-End Hackathon'; fit(g, what, 520, 46, 700); g.fillText(what, 300, 430);
   g.fillStyle = SUN; for (let i = 0; i < 11; i++) { g.beginPath(); g.arc(50 + i * 50, 540, 14, 0, 7); g.fill(); }
@@ -151,12 +151,17 @@ export class Stage {
     for (const side of [0, 1]) for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? DEEP : RED; const w = half / 6; g.fillRect(side ? W - (i + 1) * w : i * w, 0, w + 1, H); }
     const shown = 1 - open * 3; if (shown <= 0) return;
     g.globalAlpha = Math.min(1, shown); g.textAlign = 'center'; g.fillStyle = SUN;
-    const big = closing > 0 ? show.name || 'Nautanki' : show.title;
+    const big = closing > 0 ? show.name || 'A builder' : show.title;
     g.font = `800 120px ${FONT}`; const rows = wrap(g, big, 900); const size = Math.min(...rows.map((r) => fit(g, r, 900, 120, 800)));
     g.font = `800 ${size}px ${FONT}`; rows.forEach((r, i) => g.fillText(r, W / 2, 600 + (i - (rows.length - 1) / 2) * size));
     g.fillStyle = PAPER; const under = closing > 0 ? 'built this at the Sarvam Year-End Hackathon' : `starring ${show.name || 'a builder'}`;
     const drop = 600 + (rows.length / 2) * size + 40; fit(g, under, 880, 50, 700); g.fillText(under, W / 2, drop);
-    if (closing > 0) { fit(g, 'Performed by Nautanki, with Sarvam AI', 880, 38, 500); g.fillText('Performed by Nautanki, with Sarvam AI', W / 2, 1260); }
+    if (closing > 0) {
+      const turn = ease((t - (show.length - 1.35)) / 0.45); // BAWAAL turns round and becomes LAAWAB
+      g.save(); g.translate(W / 2, 1190); g.scale(Math.abs(1 - turn * 2), 1);
+      g.font = `800 104px ${FONT}`; g.fillStyle = SUN; g.fillText(turn < 0.5 ? 'BAWAAL' : 'LAAWAB', 0, 0); g.restore();
+      g.fillStyle = PAPER; g.font = `500 36px ${FONT}`; g.fillText('Voices and script by Sarvam AI', W / 2, 1262);
+    }
     g.globalAlpha = 1;
   }
 

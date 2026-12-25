@@ -174,7 +174,7 @@ function save(file, name) {
 press('comic', 'filmStatus', async () => {
   await put(show);
   const pictures = await stage.comic();
-  for (const [i, picture] of pictures.entries()) { save(picture, `nautanki-${i + 1}.jpg`); await new Promise((r) => { setTimeout(r, 250); }); }
+  for (const [i, picture] of pictures.entries()) { save(picture, `laawab-${i + 1}.jpg`); await new Promise((r) => { setTimeout(r, 250); }); }
   say('filmStatus', 'Four pictures saved. Your browser may ask to allow more than one download.');
 });
 press('film', 'filmStatus', async () => {
@@ -182,13 +182,13 @@ press('film', 'filmStatus', async () => {
   say('filmStatus', 'Filming. Keep this tab open until the curtain closes.');
   const video = await perform({ film: true });
   if (!video) return say('filmStatus', 'Filming was stopped before the end. Try again.', true);
-  save(video, `nautanki.${video.type.includes('mp4') ? 'mp4' : 'webm'}`);
+  save(video, `laawab.${video.type.includes('mp4') ? 'mp4' : 'webm'}`);
   say('filmStatus', video.postable ? 'Saved. Attach the file to your post.' : 'Saved, but this browser used a format X may not accept. Chrome or Safari on a Mac or phone should do better.');
 });
 press('hangIt', 'hangStatus', async () => {
   if (!$('mine').checked) throw new Error('Please tick the box first, to confirm it is yours.');
   const { id, removeKey } = await api('hall', { id: show.id, card: cardJpeg(), mine: true });
-  try { localStorage.setItem(`nautanki:${id}`, removeKey); } catch { /* private window: they can still ask us to remove it */ }
+  try { localStorage.setItem(`laawab:${id}`, removeKey); } catch { /* private window: they can still ask us to remove it */ }
   $('hangIt').hidden = true;
   const link = document.createElement('a'); link.href = `hall#${id}`; link.textContent = 'See it in the hall';
   say('hangStatus', 'It is up. '); $('hangStatus').append(link);

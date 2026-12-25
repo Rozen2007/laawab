@@ -10,7 +10,7 @@ export function repoOf(text) {
 /** Newest first. Merge commits are left out, since they say nothing about what happened. */
 export async function commitsSince(repo, since) {
   const base = process.env.GITHUB_BASE_URL || 'https://api.github.com';
-  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'nautanki' };
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'laawab' };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const res = await fetch(`${base}/repos/${repo}/commits?per_page=60&since=${encodeURIComponent(since)}`, { headers, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) return { problem: res.status };

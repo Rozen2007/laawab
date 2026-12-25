@@ -1,4 +1,4 @@
-// The Sarvam calls Nautanki is made of. Plain fetch, no SDK, so each request is easy to read.
+// The Sarvam calls Laawab is made of. Plain fetch, no SDK, so each request is easy to read.
 async function call(path, init, timeoutMs = 30_000) {
   const base = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
   const res = await fetch(base + path, {
