@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nautanki</title>
+<meta name="claude:search" content="Hang up your hackathon ID card on a curtained street-theatre stage, tell the story of what you built, and watch the card and characters such as The Bug and The API Key perform it as a short comedy video.">
+<meta name="description" content="Hang up your hackathon card, tell your story, and your bugs perform it.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Nautanki</h1><p>Your hackathon went wrong in interesting ways. Tell it once, and your bugs will act it out.</p><a href="hall" id="toHall" hidden>See the hall</a></header>
+<p id="offline" class="notice" hidden>This copy has no Sarvam connection, so it can't write a new play. You can still put your card on stage and watch the sample.</p>
+<main>
+  <div class="theatre">
+    <canvas id="stage" role="img" aria-label="A theatre stage with your card hanging in the middle"></canvas>
+    <progress id="time" max="1" value="0" aria-label="How far the show has played"></progress>
+    <div class="row"><button id="play" disabled>Play</button><button id="sample" class="quiet">Watch the sample</button></div>
+  </div>
+  <div class="steps">
+    <section>
+      <h2>Bring your card</h2>
+      <p>Use the card you made in the <a href="https://www.sarvam.ai/year-end-hackathon/studio" target="_blank" rel="noopener">hackathon Studio</a>. No card? Just type your name.</p>
+      <label class="drop" id="drop"><input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp"><span id="dropText">Choose your card, or drop it here</span></label>
+      <div class="pair"><label>Name<input id="name" maxlength="40" autocomplete="off"></label><label>Track<select id="track"><option value="">Not decided</option></select></label></div>
+      <p class="status" id="cardStatus" role="status"></p>
+    </section>
+    <section>
+      <h2>Tell your story</h2>
+      <p>What did you try? What broke, and at what time of night? Say it in any language.</p>
+      <div class="talk"><button id="mic" data-state="idle"><span></span>Tap and talk</button><p class="status" id="micStatus" role="status">Up to 28 seconds at a time. Tap again to add more.</p></div>
+      <label>Your story, which you can edit<textarea id="story" rows="5" maxlength="3000"></textarea></label>
+    </section>
+    <section>
+      <h2>Raise the curtain</h2>
+      <div class="pair"><label>Play it in<select id="language"></select></label><label>Your card's voice<select id="voice"><option value="deep">Deeper</option><option value="light">Lighter</option></select></label></div>
+      <button id="make" class="big">Make my show</button>
+      <p class="status" id="makeStatus" role="status"></p>
+    </section>
+    <section id="share" hidden>
+      <h2>Post it</h2>
+      <label>Words for your post<textarea id="post" rows="5"></textarea></label>
+      <div class="row"><button id="film">Save the video</button><button id="copy" class="quiet">Copy the words</button><a id="x" class="button quiet" target="_blank" rel="noopener">Open X</a></div>
+      <p class="status" id="filmStatus" role="status">Saving plays the show once from start to end. Attach the file to your post yourself.</p>
+      <div id="hang">
+        <h2>Hang it in the hall</h2>
+        <p>Anyone with the link to the hall can see your card, including your photo and name, and watch your show. You can take it down later from this browser.</p>
+        <label class="tick"><input type="checkbox" id="mine">This is my own card and my own story</label>
+        <button id="hangIt" class="quiet">Hang it in the hall</button>
+        <p class="status" id="hangStatus" role="status"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<footer><p>AI writes the script from your story and speaks every voice. Your card, recording and story go to Sarvam's models to be read, and we don't keep them. Only what you hang in the hall is saved and shown to others. Nautanki is a hackathon entry, not a Sarvam product.</p></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

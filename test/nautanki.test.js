@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { script, seen, startStub } from './stub-sarvam.js';
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nautanki-'));
+process.env.SARVAM_API_KEY = 'test'; process.env.DAILY_SHOW_LIMIT = '3'; process.env.ADMIN_KEY = 'boss';
+const { server } = await import('../server.js');
+const store = await import('../store.js');
+const { tidy } = await import('../writer.js');
+let base, stub;
+const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
+const card = jpeg.toString('base64');
+const post = (p, body, headers = { 'Content-Type': 'application/json' }) => fetch(base + p, { method: 'POST', headers, body: Buffer.isBuffer(body) ? body : JSON.stringify(body) });
+const story = { name: 'Asha', track: 'Post More Online', story: 'I hunted a bug until 3 am and it was one missing bracket.', language: 'hi-IN', voice: 'light' };
+
+before(async () => {
+  stub = await startStub('bXAz'); process.env.SARVAM_BASE_URL = stub.url;
+  await new Promise((r) => server.listen(0, r)); base = `http://localhost:${server.address().port}`;
+});
+after(() => { server.close(); stub.server.close(); });
+
+test('reads a card, even when the model wraps its answer in chatter', async () => {
+  assert.deepEqual(await (await post('/api/card', { card })).json(), { name: 'Asha Rao', handle: '@asha', track: 'Post More Online' });
+  assert.equal((await post('/api/card', { card: Buffer.alloc(300, 65).toString('base64') })).status, 400);
+});
+
+test('keeps three characters at most and drops strangers and empty lines', () => {
+  const out = tidy(script);
+  assert.deepEqual(out.lines.map((l) => l.who), ['you', 'bug', 'key', 'chai', 'you']);
+  assert.throws(() => tidy({ ...script, lines: script.lines.slice(0, 2) }));
+});
+
+test('turns speech into text and refuses anything that is not our recording', async () => {
+  const wav = Buffer.alloc(100); wav.write('RIFF', 0); wav.write('WAVE', 8); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(16000, 24); wav.writeUInt16LE(16, 34);
+  assert.match((await (await post('/api/hear', wav, { 'Content-Type': 'audio/wav' })).json()).text, /bracket/);
+  assert.equal((await post('/api/hear', Buffer.from('nope'), {})).status, 400);
+});
+
+test('makes a show, hangs it only with consent, and lets only its owner take it down', async () => {
+  assert.equal((await post('/api/show', { ...story, story: 'short' })).status, 400);
+  const made = await (await post('/api/show', story)).json();
+  assert.equal(made.lines.length, 5);
+  assert.ok(made.lines.every((l) => l.audio === 'bXAz' && !('say' in l)));
+  const voices = seen.filter((s) => s.path === '/text-to-speech').map((s) => s.body.speaker);
+  assert.deepEqual([...voices].sort(), ['ishita', 'ishita', 'kavitha', 'ritu', 'sunny']);
+  assert.deepEqual(await (await fetch(`${base}/api/hall`)).json(), []);
+  assert.equal((await post('/api/hall', { id: made.id, card })).status, 400);
+  const hung = await (await post('/api/hall', { id: made.id, card, mine: true })).json();
+  assert.equal((await post('/api/hall', { id: made.id, card, mine: true })).status, 404);
+  const listed = await (await fetch(`${base}/api/hall`)).text();
+  assert.match(listed, /Teen Baje/); assert.doesNotMatch(listed, /removeKey|audio/);
+  const seenShow = await (await fetch(`${base}/api/hall/${hung.id}`)).text();
+  assert.match(seenShow, /bXAz/); assert.doesNotMatch(seenShow, /removeKey|bug until 3 am/);
+  assert.deepEqual(Buffer.from(await (await fetch(`${base}/cards/${hung.id}.jpg`)).arrayBuffer()), jpeg);
+  await store.load(); // as after a restart
+  assert.equal((await post(`/api/hall/${hung.id}/remove`, { key: 'wrong' })).status, 403);
+  assert.equal((await post(`/api/hall/${hung.id}/remove`, {})).status, 403);
+  assert.equal((await post(`/api/hall/${hung.id}/remove`, { key: hung.removeKey })).status, 200);
+  assert.equal((await fetch(`${base}/cards/${hung.id}.jpg`)).status, 404);
+  assert.deepEqual(fs.readdirSync(process.env.DATA_DIR), []);
+});
+
+test('stops at the daily limit and never serves files outside public', async () => {
+  await post('/api/show', story); await post('/api/show', story);
+  assert.equal((await post('/api/show', story)).status, 429);
+  assert.equal((await fetch(`${base}/..%2fpackage.json`)).status, 404);
+  assert.match(await (await fetch(`${base}/hall`)).text(), /The hall/);
+});

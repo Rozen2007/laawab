@@ -1,0 +1,13 @@
+{
+  "name": "nautanki",
+  "version": "0.1.0",
+  "description": "Hang up your hackathon card, tell your story, and your bugs perform it.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
+  }
+}
