@@ -1,7 +1,6 @@
 // Written by hand, so the stage can be tried without a Sarvam key. It has no sound.
 export const sample = {
   title: 'Bracket Kahan Hai?',
-  post: 'Teen baje raat ko mera bug mujhse kiraya maang raha tha. Poori kahani mere card ne khud suna di.',
   lines: [
     { who: 'you', caption: 'Raat ke teen baje hain. Yeh chal kyun nahin raha?' },
     { who: 'bug', caption: 'Kyunki main yahan rehta hoon. Line 47. Aao, chai piyo.' },

@@ -3,14 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { script, seen, startStub } from './stub-sarvam.js';
+import { script, seen, startGithub, startStub } from './stub-sarvam.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nautanki-'));
 process.env.SARVAM_API_KEY = 'test'; process.env.DAILY_SHOW_LIMIT = '3'; process.env.ADMIN_KEY = 'boss';
 const { server } = await import('../server.js');
 const store = await import('../store.js');
 const { tidy } = await import('../writer.js');
-let base, stub;
+const { repoOf } = await import('../github.js');
+let base, stub, github;
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
 const card = jpeg.toString('base64');
 const post = (p, body, headers = { 'Content-Type': 'application/json' }) => fetch(base + p, { method: 'POST', headers, body: Buffer.isBuffer(body) ? body : JSON.stringify(body) });
@@ -18,9 +19,10 @@ const story = { name: 'Asha', track: 'Post More Online', story: 'I hunted a bug 
 
 before(async () => {
   stub = await startStub('bXAz'); process.env.SARVAM_BASE_URL = stub.url;
+  github = await startGithub(); process.env.GITHUB_BASE_URL = github.url;
   await new Promise((r) => server.listen(0, r)); base = `http://localhost:${server.address().port}`;
 });
-after(() => { server.close(); stub.server.close(); });
+after(() => { server.close(); stub.server.close(); github.server.close(); });
 
 test('reads a card, even when the model wraps its answer in chatter', async () => {
   assert.deepEqual(await (await post('/api/card', { card })).json(), { name: 'Asha Rao', handle: '@asha', track: 'Post More Online' });
@@ -61,6 +63,29 @@ test('makes a show, hangs it only with consent, and lets only its owner take it 
   assert.equal((await post(`/api/hall/${hung.id}/remove`, { key: hung.removeKey })).status, 200);
   assert.equal((await fetch(`${base}/cards/${hung.id}.jpg`)).status, 404);
   assert.deepEqual(fs.readdirSync(process.env.DATA_DIR), []);
+});
+
+test('reads commits from a public repo, and only from GitHub', async () => {
+  assert.equal(repoOf('https://github.com/asha/demo.git'), 'asha/demo');
+  assert.equal(repoOf('github.com/asha/demo/'), 'asha/demo');
+  for (const bad of ['', 'https://evil.com/asha/demo', 'asha/..', 'asha/demo/../../user', 'github.com/asha']) assert.equal(repoOf(bad), null, bad);
+  const since = '2026-12-25T00:00:00.000Z';
+  const { commits } = await (await post('/api/commits', { repo: 'asha/demo', since })).json();
+  assert.deepEqual(commits.map((c) => c.text), ['fix bracket', 'fix the fix']);
+  assert.equal((await post('/api/commits', { repo: 'asha/private', since })).status, 404);
+  assert.equal((await post('/api/commits', { repo: 'asha/demo', since: 'soon' })).status, 400);
+});
+
+test('drafts both posts from commits alone, with our tags and no others', async () => {
+  const commits = [{ at: 'Sat, 3:12 am', text: 'fix bracket' }, { at: 'Sat, 3:40 am', text: 'fix the fix' }];
+  const out = await (await post('/api/posts', { commits, postLanguage: 'en', days: 2, samples: 'I write short.' })).json();
+  assert.equal(out.x, 'One missing bracket cost me three hours.\n\n@SarvamAI @SarvamForDevs #SarvamYearEndHackathon');
+  assert.equal(out.linkedin, 'I lost three hours to one bracket.\n\nIt works now.\n\n#SarvamAI #SarvamYearEndHackathon #BuildInPublic');
+  assert.deepEqual(out.plan, [{ format: 'The show, as a video', idea: 'Post the show and say which bracket it was.' }, { format: 'The comic, as four pictures', idea: 'Show the bug asking for rent.' }]);
+  const sent = JSON.parse(seen.at(-1).body.messages[1].content);
+  assert.deepEqual([sent.commits, sent.my_old_posts], [commits, 'I write short.']);
+  assert.equal((await post('/api/posts', { commits: commits.slice(1), postLanguage: 'en' })).status, 400);
+  assert.equal((await post('/api/posts', { commits, postLanguage: 'toString' })).status, 400);
 });
 
 test('stops at the daily limit and never serves files outside public', async () => {

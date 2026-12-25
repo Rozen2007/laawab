@@ -32,6 +32,13 @@
       <p>What did you try? What broke, and at what time of night? Say it in any language.</p>
       <div class="talk"><button id="mic" data-state="idle"><span></span>Tap and talk</button><p class="status" id="micStatus" role="status">Up to 28 seconds at a time. Tap again to add more.</p></div>
       <label>Your story, which you can edit<textarea id="story" rows="5" maxlength="3000"></textarea></label>
+      <details id="git"><summary>Add your commits</summary>
+        <p>Your commits remember what you forgot, like the fix at 3 am. The repo has to be public.</p>
+        <div class="pair"><label>GitHub repo<input id="repo" placeholder="github.com/you/project" autocomplete="off" spellcheck="false"></label><label>From<select id="since"><option value="0">Today</option><option value="2">The last 3 days</option><option value="6">The last 7 days</option></select></label></div>
+        <button id="fetch" class="quiet">Get my commits</button>
+        <p class="status" id="gitStatus" role="status"></p>
+        <div id="commits"></div>
+      </details>
     </section>
     <section>
       <h2>Raise the curtain</h2>
@@ -41,9 +48,20 @@
     </section>
     <section id="share" hidden>
       <h2>Post it</h2>
-      <label>Words for your post<textarea id="post" rows="5"></textarea></label>
-      <div class="row"><button id="film">Save the video</button><button id="copy" class="quiet">Copy the words</button><a id="x" class="button quiet" target="_blank" rel="noopener">Open X</a></div>
-      <p class="status" id="filmStatus" role="status">Saving plays the show once from start to end. Attach the file to your post yourself.</p>
+      <p>These are drafts. Edit them, then post them yourself.</p>
+      <div class="row"><button id="film">Save the video</button><button id="comic" class="quiet">Save four pictures</button></div>
+      <p class="status" id="filmStatus" role="status">Saving the video plays the show once, from start to end.</p>
+      <div class="pair"><label>Write my posts in<select id="postLanguage"><option value="en">English</option><option value="hinglish">Hinglish</option></select></label></div>
+      <details><summary>Make them sound like me</summary><label>Paste two or three posts you wrote yourself<textarea id="samples" rows="4" maxlength="4000"></textarea></label></details>
+      <button id="draft" class="quiet">Write new drafts</button>
+      <p class="status" id="draftStatus" role="status"></p>
+      <label>For LinkedIn<textarea id="linkedin" rows="10"></textarea></label>
+      <div class="row"><button id="copyLinkedin" class="quiet">Copy</button><a class="button quiet" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener">Open LinkedIn</a></div>
+      <label>For X<textarea id="x" rows="5"></textarea></label>
+      <p class="status" id="xCount"></p>
+      <div class="row"><button id="copyX" class="quiet">Copy</button><a id="openX" class="button quiet" target="_blank" rel="noopener">Open X with this text</a></div>
+      <p class="status" id="copyStatus" role="status"></p>
+      <div id="planBox" hidden><h2>What to post next</h2><ol id="plan"></ol></div>
       <div id="hang">
         <h2>Hang it in the hall</h2>
         <p>Anyone with the link to the hall can see your card, including your photo and name, and watch your show. You can take it down later from this browser.</p>
@@ -54,7 +72,7 @@
     </section>
   </div>
 </main>
-<footer><p>AI writes the script from your story and speaks every voice. Your card, recording and story go to Sarvam's models to be read, and we don't keep them. Only what you hang in the hall is saved and shown to others. Nautanki is a hackathon entry, not a Sarvam product.</p></footer>
+<footer><p>AI writes the script from your story and speaks every voice. Your card, recording, story, commits and sample posts go to Sarvam's models, and we don't keep them. Only what you hang in the hall is saved and shown to others. Nautanki is a hackathon entry, not a Sarvam product.</p></footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>

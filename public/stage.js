@@ -196,6 +196,26 @@ export class Stage {
     return null;
   }
 
+  /** Four pictures that tell the story: the title, the opening, the middle and the punchline. */
+  async comic() {
+    this.stop();
+    const { lines } = this.show, middle = lines.slice(1, -1), turn = middle[Math.floor(middle.length / 2)];
+    this.idle = false;
+    const pictures = [];
+    for (const t of [0.6, ...[lines[0], turn, lines.at(-1)].map((l) => this.loudest(l))]) {
+      this.draw(t);
+      pictures.push(await new Promise((done) => { this.canvas.toBlob(done, 'image/jpeg', 0.92); }));
+    }
+    return pictures;
+  }
+
+  /** The moment a line has its mouth widest open, once whoever says it has walked on. */
+  loudest(line) {
+    if (!line.levels) return (line.start + line.end) / 2;
+    const from = Math.min(12, line.levels.length - 1), after = line.levels.slice(from);
+    return Math.min(line.end, line.start + (from + after.indexOf(Math.max(...after)) + 0.5) / 30);
+  }
+
   stop() { this.halt?.(); }
   rest() { this.stop(); this.idle = true; }
 }

@@ -2,10 +2,11 @@ import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
+import { commitsSince, repoOf } from './github.js';
 import { listen, speak } from './sarvam.js';
 import * as store from './store.js';
 import { isOurWav } from './wav.js';
-import { CAST, LANGUAGES, readCard, TRACKS, writeShow, YOUR_VOICES } from './writer.js';
+import { CAST, FORMATS, LANGUAGES, POST_LANGUAGES, readCard, TRACKS, writePosts, writeShow, YOUR_VOICES } from './writer.js';
 
 const MAX_BODY = 1_000_000; // about 31 seconds of speech; Saaras takes up to 30 per request
 const MAX_CARD = 600_000;
@@ -14,6 +15,8 @@ const PUBLIC = path.join(import.meta.dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
 const recent = new Map();
 const spent = { day: '', shows: 0, calls: 0 };
+
+const callLimit = () => Number(process.env.DAILY_CALL_LIMIT || 600);
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -56,6 +59,14 @@ function jpeg(base64) {
   return card;
 }
 
+/** What a show and its posts are both written from. */
+function material(input) {
+  const story = text(input.story, 3000);
+  const commits = (Array.isArray(input.commits) ? input.commits : []).slice(0, 30).map((c) => ({ at: text(c?.at, 40), text: text(c?.text, 140) })).filter((c) => c.text);
+  if (story.length < 30 && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What went wrong, and what happened next?');
+  return { name: text(input.name, 40), track: TRACKS.includes(input.track) ? input.track : '', story, commits };
+}
+
 /** Voices every line, four at a time, keeping the order. */
 async function voiceAll(lines, language, you) {
   const audio = new Array(lines.length);
@@ -77,33 +88,54 @@ const routes = {
 
   async 'POST /api/card'({ req }) {
     const card = jpeg((await bodyJson(req)).card);
-    spend('calls', Number(process.env.DAILY_CALL_LIMIT || 600));
+    spend('calls', callLimit());
     return readCard(card);
   },
 
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);
     if (!isOurWav(wav)) throw new HttpError(400, 'Could not read that recording.');
-    spend('calls', Number(process.env.DAILY_CALL_LIMIT || 600));
+    spend('calls', callLimit());
     return { text: await listen(wav, ['Sarvam', 'Bulbul', 'Saaras', 'API key', 'hackathon', 'deadline', 'bug']) };
   },
 
   async 'POST /api/show'({ req }) {
     const input = await bodyJson(req);
-    const story = text(input.story, 3000);
-    const name = text(input.name, 40);
-    const track = TRACKS.includes(input.track) ? input.track : '';
-    if (story.length < 30) throw new HttpError(400, 'Tell a little more first. What went wrong, and what happened next?');
+    const given = material(input);
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     if (!Object.hasOwn(YOUR_VOICES, input.voice)) throw new HttpError(400, 'Please pick a voice.');
     spend('shows', Number(process.env.DAILY_SHOW_LIMIT || 80));
-    const script = await writeShow({ name, track, story, language: input.language });
+    const script = await writeShow({ ...given, language: input.language });
     const audio = await voiceAll(script.lines, input.language, YOUR_VOICES[input.voice]);
-    const show = { title: script.title, name, track, lines: script.lines.map((line, i) => ({ ...line, audio: audio[i] })) };
+    const show = { title: script.title, name: given.name, track: given.track, lines: script.lines.map((line, i) => ({ ...line, audio: audio[i] })) };
     const id = store.newId();
     for (const [old, { at }] of recent) if (Date.now() - at > KEEP_MS) recent.delete(old);
     recent.set(id, { at: Date.now(), show });
-    return { id, post: script.post, ...onShow(show) };
+    return { id, ...onShow(show) };
+  },
+
+  async 'POST /api/posts'({ req }) {
+    const input = await bodyJson(req);
+    const given = material(input);
+    if (!Object.hasOwn(POST_LANGUAGES, input.postLanguage)) throw new HttpError(400, 'Please pick a language for the posts.');
+    const days = Math.max(1, Math.min(FORMATS.length, Math.trunc(Number(input.days)) || 1));
+    spend('calls', callLimit());
+    return writePosts({ ...given, formats: FORMATS.slice(0, days), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
+  },
+
+  async 'POST /api/commits'({ req }) {
+    const { repo: given, since } = await bodyJson(req);
+    const repo = repoOf(given);
+    if (!repo) throw new HttpError(400, 'That does not look like a GitHub repo. Try github.com/you/project.');
+    const from = new Date(since);
+    if (typeof since !== 'string' || Number.isNaN(from.getTime())) throw new HttpError(400, 'Please pick which days to read.');
+    spend('calls', callLimit());
+    const { problem, commits } = await commitsSince(repo, from.toISOString());
+    if (problem === 404) throw new HttpError(404, 'I could not find that repo. It has to be public.');
+    if (problem === 403 || problem === 429) throw new HttpError(429, 'GitHub is asking us to slow down. Try again in a while, or just tell the story.');
+    if (problem === 409) return { commits: [] }; // an empty repo
+    if (problem) throw new Error(`GitHub answered ${problem}`);
+    return { commits };
   },
 
   /** Hanging a show takes only its id, so nobody can put words in the hall that the theatre did not write. */

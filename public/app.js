@@ -3,7 +3,6 @@ import { sample } from './sample.js';
 import { plainCard, Stage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
-const TAGS = '@SarvamAI @SarvamForDevs #SarvamYearEndHackathon';
 const TRACKS = ['Read More Books', 'Hit the Gym', 'Save More Money', 'Learn a New Skill', 'Stop Procrastinating', 'Call Family More', 'Post More Online', 'Open Initiative', 'Beta Testers'];
 const stage = new Stage($('stage'));
 let picture = null; // the person's card, if they brought one
@@ -102,26 +101,88 @@ $('mic').onclick = async () => {
   } finally { label('idle', 'Tap and talk'); }
 };
 
+const when = new Intl.DateTimeFormat('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+press('fetch', 'gitStatus', async () => {
+  say('gitStatus', 'Asking GitHub'); $('commits').replaceChildren();
+  const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - Number($('since').value));
+  const { commits } = await api('commits', { repo: $('repo').value, since: from.toISOString() });
+  $('commits').append(...commits.map((c) => {
+    const row = document.createElement('label'), tick = document.createElement('input'), at = document.createElement('b'), words = document.createElement('span');
+    tick.type = 'checkbox'; tick.checked = true; at.textContent = when.format(new Date(c.at)); words.textContent = c.text;
+    row.append(tick, at, words);
+    return row;
+  }));
+  say('gitStatus', commits.length ? 'Untick anything you want to keep out of the show.' : 'No commits in those days.');
+});
+
+const material = () => ({
+  name: $('name').value, track: $('track').value, story: $('story').value,
+  commits: [...$('commits').children].filter((row) => row.children[0].checked).map((row) => ({ at: row.children[1].textContent, text: row.children[2].textContent })),
+});
+
+/** Today up to 29 December, the last evening to post before the hackathon closes. After that, just the next five days. */
+function daysLeft() {
+  const days = [], day = new Date();
+  const last = new Date(2026, 11, 29, 23, 59);
+  while (days.length < 5 && (day <= last || new Date() > last)) { days.push(new Date(day)); day.setDate(day.getDate() + 1); }
+  return days;
+}
+const dayName = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+
+async function draft() {
+  say('draftStatus', 'Writing your posts');
+  const days = daysLeft();
+  const posts = await api('posts', { ...material(), days: days.length, postLanguage: $('postLanguage').value, samples: $('samples').value });
+  $('linkedin').value = posts.linkedin; $('x').value = posts.x; $('x').oninput();
+  $('plan').replaceChildren(...posts.plan.map(({ format, idea }, i) => {
+    const row = document.createElement('li'), date = document.createElement('time'), what = document.createElement('b'), how = document.createElement('span');
+    date.textContent = i ? dayName.format(days[i]) : 'Today'; what.textContent = format; how.textContent = idea;
+    row.append(date, what, how);
+    return row;
+  }));
+  $('planBox').hidden = false;
+  say('draftStatus', 'Check every fact before you post.');
+}
+press('draft', 'draftStatus', draft);
+
 press('make', 'makeStatus', async () => {
   say('makeStatus', 'Writing the play and calling the actors. This can take up to a minute.');
-  const made = await api('show', { name: $('name').value, track: $('track').value, story: $('story').value, language: $('language').value, voice: $('voice').value });
+  const making = api('show', { ...material(), language: $('language').value, voice: $('voice').value });
+  // The posts are a bonus: if they fail, the show still goes on and the button can try again.
+  $('draft').disabled = true;
+  making.then(draft).catch((err) => say('draftStatus', err.message, true)).finally(() => { $('draft').disabled = false; });
+  const made = await making;
   show = made;
   say('makeStatus', `"${made.title}" is ready.`);
-  $('post').value = `${made.post}\n\n${TAGS}`; $('post').oninput();
-  $('share').hidden = false; $('hang').hidden = false; $('hangIt').hidden = false; $('mine').checked = false; say('hangStatus', '');
+  $('share').hidden = false; $('hangIt').hidden = false; $('mine').checked = false; say('hangStatus', '');
   playSoon(made);
 });
 
-$('post').oninput = () => { $('x').href = `https://x.com/intent/post?text=${encodeURIComponent($('post').value)}`; };
-press('copy', 'filmStatus', async () => { await navigator.clipboard.writeText($('post').value); say('filmStatus', 'Copied.'); });
+$('x').oninput = () => {
+  const n = [...$('x').value].length;
+  $('openX').href = `https://x.com/intent/post?text=${encodeURIComponent($('x').value)}`;
+  say('xCount', `${n} of 280 characters`, n > 280);
+};
+const copy = (from) => async () => { await navigator.clipboard.writeText($(from).value); say('copyStatus', 'Copied.'); };
+press('copyLinkedin', 'copyStatus', copy('linkedin'));
+press('copyX', 'copyStatus', copy('x'));
+function save(file, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+press('comic', 'filmStatus', async () => {
+  await put(show);
+  const pictures = await stage.comic();
+  for (const [i, picture] of pictures.entries()) { save(picture, `nautanki-${i + 1}.jpg`); await new Promise((r) => { setTimeout(r, 250); }); }
+  say('filmStatus', 'Four pictures saved. Your browser may ask to allow more than one download.');
+});
 press('film', 'filmStatus', async () => {
   await put(show);
   say('filmStatus', 'Filming. Keep this tab open until the curtain closes.');
   const video = await perform({ film: true });
   if (!video) return say('filmStatus', 'Filming was stopped before the end. Try again.', true);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(video); a.download = `nautanki.${video.type.includes('mp4') ? 'mp4' : 'webm'}`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  save(video, `nautanki.${video.type.includes('mp4') ? 'mp4' : 'webm'}`);
   say('filmStatus', video.postable ? 'Saved. Attach the file to your post.' : 'Saved, but this browser used a format X may not accept. Chrome or Safari on a Mac or phone should do better.');
 });
 press('hangIt', 'hangStatus', async () => {
@@ -139,4 +200,4 @@ for (const [code, name] of Object.entries(LANGUAGES)) $('language').add(new Opti
 document.fonts.load('800 40px "Baloo 2"').catch(() => {}).then(hangCard);
 const hello = await api('hello').catch(() => null);
 const live = Boolean(hello?.live);
-$('offline').hidden = live; $('toHall').hidden = !hello; $('make').disabled = $('mic').disabled = !live;
+$('offline').hidden = live; $('toHall').hidden = !hello; $('make').disabled = $('mic').disabled = $('fetch').disabled = !live;
