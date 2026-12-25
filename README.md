@@ -24,7 +24,7 @@ Your photo is never changed or animated. The card moves, not the face.
 | Sarvam 105B | Writes the play, the post drafts and the daily ideas as strict JSON | `writer.js`, `writeShow`, `writePosts` |
 | Bulbul v3 | Gives each character its own voice, pitch and pace | `sarvam.js`, `speak` |
 
-Code, not the model, decides what reaches the stage: at most three characters, ten short lines, and no unknown roles.
+Code, not the model, decides what reaches the stage: at most three characters, ten short lines, and no unknown roles. The punchline is never cut.
 
 ## Run it
 

@@ -81,7 +81,7 @@ async function voiceAll(lines, language, you) {
 }
 
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && b.length > 0 && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const onShow = ({ title, name, track, lines }) => ({ title, name, track, lines: lines.map(({ who, caption, audio }) => ({ who, caption, audio })) });
+const onShow = ({ title, name, track, lines }) => ({ title, name, track, lines: lines.map(({ who, beat, caption, audio }) => ({ who, beat, caption, audio })) });
 
 const routes = {
   'GET /api/hello': async () => ({ live: Boolean(process.env.SARVAM_API_KEY), languages: LANGUAGES, tracks: TRACKS }),

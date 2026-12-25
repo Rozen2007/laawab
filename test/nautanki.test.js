@@ -32,7 +32,16 @@ test('reads a card, even when the model wraps its answer in chatter', async () =
 test('keeps three characters at most and drops strangers and empty lines', () => {
   const out = tidy(script);
   assert.deepEqual(out.lines.map((l) => l.who), ['you', 'bug', 'key', 'chai', 'you']);
+  assert.deepEqual(out.lines.map((l) => l.beat), ['normal', 'cut_in', 'normal', 'normal', 'pause']);
   assert.throws(() => tidy({ ...script, lines: script.lines.slice(0, 2) }));
+});
+
+test('never cuts the punchline, however long the script or late the speaker', () => {
+  const say = (who, n) => ({ who, say: `${who} ${n}`, caption: '' });
+  const long = tidy({ title: 't', lines: [...Array(14)].map((_, i) => say(i % 2 ? 'bug' : 'you', i)) });
+  assert.equal(long.lines.length, 10); assert.equal(long.lines.at(-1).say, 'bug 13');
+  const late = tidy({ title: 't', lines: [say('you', 0), say('bug', 1), say('key', 2), say('chai', 3), say('you', 4), say('deadline', 5)] });
+  assert.deepEqual(late.lines.map((l) => l.who), ['you', 'bug', 'key', 'you', 'deadline']);
 });
 
 test('turns speech into text and refuses anything that is not our recording', async () => {

@@ -4,13 +4,13 @@ export const seen = [];
 export const drafts = { x: 'One missing bracket cost me three hours. #winning @someone', linkedin: 'I lost three hours to one bracket.\n\n\n\nIt works now. #blessed', plan: ['Post the show and say which bracket it was.', 'Show the bug asking for rent.'] };
 export const script = { title: 'Teen Baje Ka Bracket', lines: [
   { who: 'you', say: 'रात के तीन बजे हैं। यह चल क्यों नहीं रहा?', caption: 'Raat ke teen baje hain. Yeh chal kyun nahin raha?' },
-  { who: 'bug', say: 'क्योंकि मैं यहाँ रहता हूँ।', caption: 'Kyunki main yahan rehta hoon.' },
-  { who: 'key', say: 'पहले मुझे ढूँढो!', caption: 'Pehle mujhe dhoondo!' },
+  { who: 'bug', beat: 'cut_in', say: 'क्योंकि मैं यहाँ रहता हूँ।', caption: 'Kyunki main yahan rehta hoon.' },
+  { who: 'key', beat: 'louder', say: 'पहले मुझे ढूँढो!', caption: 'Pehle mujhe dhoondo!' },
   { who: 'stranger', say: 'hello', caption: 'hello' },
   { who: 'you', say: '  ', caption: '' },
   { who: 'chai', say: 'पहले मुझे पियो।', caption: 'Pehle mujhe piyo.' },
   { who: 'deadline', say: 'मैं आ गया।', caption: 'Main aa gaya.' },
-  { who: 'you', say: 'बस एक bracket था।', caption: 'Bas ek bracket tha.' },
+  { who: 'you', beat: 'pause', say: 'बस एक bracket था।', caption: 'Bas ek bracket tha.' },
 ] };
 
 export async function startStub(audio) {

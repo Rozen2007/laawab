@@ -1,8 +1,11 @@
 // Draws a show on one canvas, plays its voices, and can film itself. Every frame depends only on the time.
 import { ACTORS, dress, pose } from './actors.js';
+import { opening, punchline } from './drums.js';
 
 export const W = 1080, H = 1350;
-const INTRO = 1.9, GAP = 0.28, OUTRO = 2.6;
+const INTRO = 1.25, OUTRO = 2.3;
+// Silence before a line, in seconds. Cutting in starts just before the last voice ends.
+const BEAT = { normal: 0.2, cut_in: -0.12, pause: 0.95 };
 const RED = '#b3172b', DEEP = '#7d0d20', SUN = '#ffc21a', INK = '#2a0a10', PAPER = '#fff6dc', TEAL = '#0b7a75';
 const FONT = '"Baloo 2", "Nirmala UI", system-ui, sans-serif';
 const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
@@ -81,11 +84,14 @@ export class Stage {
     const lines = [];
     for (const l of show.lines) {
       const sound = l.audio ? await this.ctx.decodeAudioData(Uint8Array.from(atob(l.audio), (c) => c.charCodeAt(0)).buffer) : null;
+      if (lines.length) at += BEAT[l.beat] ?? BEAT.normal;
       const long = sound ? sound.duration : 1.1 + l.caption.length * 0.05;
       lines.push({ ...l, sound, levels: sound && loudness(sound), start: at, end: at + long });
-      at += long + GAP;
+      at += long;
     }
-    this.show = { ...show, cast, pictures, lines, length: at + OUTRO };
+    // Drums only play with voices: the silent sample stays silent.
+    const drums = lines.some((l) => l.sound) ? [{ sound: opening(this.ctx), start: 0 }, { sound: punchline(this.ctx), start: at + 0.12 }] : [];
+    this.show = { ...show, cast, pictures, lines, drums, length: at + 0.6 + OUTRO };
   }
 
   level(line, t) {
@@ -139,7 +145,7 @@ export class Stage {
   }
 
   drawCurtain(t) {
-    const { g, show } = this, closing = ease((t - (show.length - OUTRO)) / 0.8), open = ease((t - 1.1) / 0.8) * (1 - closing);
+    const { g, show } = this, closing = ease((t - (show.length - OUTRO)) / 0.8), open = ease((t - 0.75) / 0.45) * (1 - closing);
     if (open >= 1) return;
     const half = (W / 2) * (1 - open);
     for (const side of [0, 1]) for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? DEEP : RED; const w = half / 6; g.fillRect(side ? W - (i + 1) * w : i * w, 0, w + 1, H); }
@@ -178,7 +184,7 @@ export class Stage {
     }
     this.idle = false; this.draw(0); recorder?.start(1000);
     const zero = ctx.currentTime + 0.1;
-    const sources = show.lines.filter((l) => l.sound).map((l) => { const s = ctx.createBufferSource(); s.buffer = l.sound; s.connect(out); s.start(zero + l.start); return s; });
+    const sources = [...show.lines, ...show.drums].filter((l) => l.sound).map((l) => { const s = ctx.createBufferSource(); s.buffer = l.sound; s.connect(out); s.start(zero + l.start); return s; });
     const ended = await new Promise((done) => {
       let live = true;
       this.halt = () => { live = false; done(false); };
@@ -202,7 +208,7 @@ export class Stage {
     const { lines } = this.show, middle = lines.slice(1, -1), turn = middle[Math.floor(middle.length / 2)];
     this.idle = false;
     const pictures = [];
-    for (const t of [0.6, ...[lines[0], turn, lines.at(-1)].map((l) => this.loudest(l))]) {
+    for (const t of [0, ...[lines[0], turn, lines.at(-1)].map((l) => this.loudest(l))]) {
       this.draw(t);
       pictures.push(await new Promise((done) => { this.canvas.toBlob(done, 'image/jpeg', 0.92); }));
     }
