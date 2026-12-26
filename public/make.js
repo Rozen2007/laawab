@@ -1,0 +1,160 @@
+// One post and its captions, from one person's own story.
+import { loadFonts, render, resize } from './paint.js';
+import { api, commitsPicked, listenTo, press, readCommits, save, say } from './story.js';
+
+const $ = (id) => document.getElementById(id);
+const FIXES = 2; // how often a design is sent back before we judge it as it is
+let chosen = null; // { idea, poster, canvas }
+let before = []; // earlier versions of the chosen post
+let round = 0; // goes up when new ideas are asked for, so late designs of old ones are dropped
+let photo = null; // the picture they added. It stays in the browser at full size, and a small copy goes to the model
+
+const material = () => ({ name: $('name').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', commits: commitsPicked() });
+const open = (id) => { $(id).hidden = false; $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+const jpeg = (canvas) => canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+const withPhoto = () => photo && { photo: photo.small };
+
+async function look(made) {
+  await loadFonts(made.fonts);
+  const { canvas, faults } = render(made, photo?.full);
+  return { poster: made.poster, canvas, faults: [...made.faults, ...faults] };
+}
+
+/** Has a second model look at a design. If it cannot, the design counts as unread, not as approved. */
+async function judge(story, idea, seen) {
+  const said = await api('review', { ...story, idea, poster: seen.poster, picture: jpeg(resize(seen.canvas, 720)) }).catch(() => ({ claims: [], looks: [], weak: false, unread: true }));
+  return { ...seen, ...said, wrong: seen.faults.length * 2 + said.looks.length + said.claims.length * 4 + (said.weak ? 6 : 0) };
+}
+const fit = (made) => !made.unread && !made.claims.length && !made.faults.length && !made.weak;
+const problems = (made) => [...made.claims.map((c) => `Not true, take it out: ${c}`), ...made.faults, ...made.looks];
+
+/** Has a design corrected until nothing is wrong. A correction that makes things worse is not used. */
+async function improve(story, idea, first, wish) {
+  let best = first;
+  for (let i = 0; i < FIXES && (best.wrong || (wish && i === 0)); i++) {
+    const asked = wish && i === 0;
+    try {
+      const next = await judge(story, idea, await look(await api('redesign', { ...story, idea, poster: best.poster, faults: problems(best), hasPhoto: Boolean(photo), picture: jpeg(resize(best.canvas, 720)), ...(asked && { wish }) })));
+      if (asked || next.wrong < best.wrong) best = next;
+    } catch (err) {
+      if (asked) throw err;
+      break; // the design we have is still a design
+    }
+  }
+  return best;
+}
+
+/** Designs an idea. If it is still weak, broken or untrue after correction, starts over once. Says whether the better of the two is good enough. */
+async function make(story, idea, tell) {
+  let problem, best;
+  for (let go = 0; go < 2; go++) {
+    tell(go ? 'Starting over, the first one wasn’t good enough' : 'Designing');
+    try {
+      const first = await look(await api('design', { ...story, ...withPhoto(), idea }));
+      tell('Checking it');
+      const made = await improve(story, idea, await judge(story, idea, first));
+      if (fit(made)) return { made, good: true };
+      if (!best || made.wrong < best.wrong) best = made;
+    } catch (err) { problem = err; }
+  }
+  if (!best) throw problem;
+  return { made: best, good: false };
+}
+
+async function pick(idea, made, card) {
+  document.querySelectorAll('.idea').forEach((c) => c.setAttribute('aria-pressed', c === card));
+  chosen = { idea, ...made }; before = [];
+  put(); open('result');
+  api('chosen', { idea }).catch(() => {}); // only makes the next person's ideas more different
+  await draft().catch((err) => say('draftStatus', err.message, true));
+}
+const picture = (made, alt) => Object.assign(new Image(), { src: made.canvas.toDataURL('image/png'), alt });
+function put() {
+  $('picture').src = chosen.canvas.toDataURL('image/png'); $('picture').alt = `${chosen.idea.line}. ${chosen.idea.small}`; $('undo').hidden = !before.length;
+}
+
+async function ideas() {
+  const mine = ++round, story = material();
+  $('pick').hidden = $('result').hidden = true;
+  say('findStatus', 'Looking for an idea nobody has used. This takes about half a minute.');
+  const { ideas: found } = await api('ideas', { ...story, ...withPhoto() });
+  if (mine !== round) return;
+  say('findStatus', ''); say('pickStatus', '');
+  const cards = found.map((idea) => {
+    const card = document.createElement('button'), frame = document.createElement('span'), about = document.createElement('span');
+    card.className = 'idea'; card.disabled = true; frame.className = 'frame'; frame.textContent = 'Designing'; about.textContent = idea.moment || idea.line;
+    card.append(frame, about);
+    const put = (made) => { frame.replaceChildren(picture(made, `${idea.line}. ${idea.small}`)); card.disabled = false; card.onclick = () => pick(idea, made, card); };
+    const drop = () => { frame.textContent = 'I dropped this one. It didn’t come out well enough.'; };
+    const done = make(story, idea, (text) => { frame.textContent = text; }).then(({ made, good }) => { if (good) put(made); else drop(); return { made, good, put }; }, () => { drop(); return null; });
+    return { card, done };
+  });
+  $('ideas').replaceChildren(...cards.map((c) => c.card));
+  open('pick');
+  // Nobody should leave with nothing. If none was good enough, show the least bad one and say what is wrong with it.
+  const all = (await Promise.all(cards.map((c) => c.done))).filter(Boolean);
+  if (mine !== round || all.some((c) => c.good)) return;
+  const best = all.sort((a, b) => a.made.wrong - b.made.wrong)[0];
+  if (best) best.put(best.made);
+  say('pickStatus', best ? `None of these came out right. This is the closest. ${problems(best.made)[0] ?? ''}` : 'None of these worked. Try three new ideas, or add one more detail to your story.', true);
+}
+
+$('photo').onchange = async () => {
+  const file = $('photo').files[0];
+  photo = null; $('photoRow').hidden = true; say('photoStatus', '');
+  if (!file) return;
+  try {
+    const full = await createImageBitmap(file);
+    const scale = Math.min(1, 1000 / Math.max(full.width, full.height)), c = Object.assign(document.createElement('canvas'), { width: Math.max(1, full.width * scale), height: Math.max(1, full.height * scale) }), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(full, 0, 0, c.width, c.height);
+    photo = { full, small: jpeg(c) };
+    $('photoSeen').src = c.toDataURL('image/jpeg', 0.7); $('photoRow').hidden = false;
+  } catch { say('photoStatus', 'I couldn’t open that picture. Try a PNG or JPG.', true); }
+};
+$('photoGone').onclick = () => { photo = null; $('photo').value = ''; $('photoRow').hidden = true; };
+
+press('next', 'nextStatus', async () => {
+  say('nextStatus', 'Reading it');
+  const { question, shown } = await api('question', { ...material(), ...withPhoto() });
+  if (photo) photo.shown = shown;
+  say('nextStatus', ''); $('question').textContent = question; $('answer').value = '';
+  open('one'); $('answer').focus({ preventScroll: true });
+});
+press('find', 'findStatus', ideas);
+press('again', 'findStatus', ideas);
+
+press('change', 'changeStatus', async () => {
+  const wish = $('wish').value.trim();
+  if (!wish) throw new Error('Say or type what should change.');
+  const from = chosen;
+  say('changeStatus', 'Changing it');
+  const story = material(), next = await improve({ ...story, answer: `${story.answer} ${wish}`.trim() }, from.idea, from, wish);
+  if (chosen !== from) return; // they picked another one meanwhile
+  before.push(from); chosen = { idea: from.idea, ...next };
+  put(); $('wish').value = ''; say('changeStatus', next.claims.length ? `Done, but check this. ${next.claims[0]}` : 'Done. Is that better?', next.claims.length > 0);
+});
+$('undo').onclick = () => { chosen = before.pop(); put(); say('changeStatus', 'Back to the one before.'); };
+press('download', 'changeStatus', async () => {
+  const file = await new Promise((done) => { chosen.canvas.toBlob(done, 'image/png'); });
+  save(file, 'laawab.png'); say('changeStatus', 'Saved.');
+});
+
+async function draft() {
+  say('draftStatus', 'Writing your caption');
+  const posts = await api('posts', { ...material(), picture: `${chosen.idea.line}. ${chosen.idea.small} ${chosen.idea.form}`.slice(0, 600), postLanguage: $('postLanguage').value, samples: $('samples').value });
+  $('linkedin').value = posts.linkedin; $('x').value = posts.x; $('x').oninput();
+  say('draftStatus', posts.doubts.length ? `You may not have said this. ${posts.doubts.join(' ')}` : posts.checked ? 'Checked against your story. Read it once yourself before you post.' : 'I couldn’t check this against your story. Read every fact before you post.', posts.doubts.length > 0);
+}
+press('draft', 'draftStatus', draft);
+$('x').oninput = () => {
+  const n = [...$('x').value].length;
+  $('openX').href = `https://x.com/intent/post?text=${encodeURIComponent($('x').value)}`;
+  say('xCount', `${n} of 280 characters`, n > 280);
+};
+for (const [button, from] of [['copyX', 'x'], ['copyLinkedin', 'linkedin']]) press(button, 'copyStatus', async () => { await navigator.clipboard.writeText($(from).value); say('copyStatus', 'Copied.'); });
+
+listenTo('mic', 'micStatus', 'story'); listenTo('mic2', 'mic2Status', 'answer'); listenTo('mic3', 'mic3Status', 'wish');
+readCommits();
+const hello = await api('hello').catch(() => null);
+$('offline').hidden = Boolean(hello?.live);
+for (const id of ['next', 'mic', 'fetch']) $(id).disabled = !hello?.live;

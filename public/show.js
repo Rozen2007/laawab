@@ -1,4 +1,4 @@
-import { Recorder } from './recorder.js';
+import { api, commitsPicked, listenTo, press, readCommits, save, say } from './story.js';
 import { sample } from './sample.js';
 import { plainCard, Stage } from './stage.js';
 
@@ -9,24 +9,7 @@ let picture = null; // the person's card, if they brought one
 let show = null; // the show made from their story
 let on = null; // the show now loaded on stage
 
-const say = (id, text, bad = false) => { $(id).textContent = text; $(id).classList.toggle('bad', bad); };
 const cardJpeg = () => (picture ?? plainCard($('name').value.trim(), $('track').value)).toDataURL('image/jpeg', 0.85).split(',')[1];
-
-async function api(path, body) {
-  const wav = body instanceof Blob;
-  const res = await fetch(`api/${path}`, body && { method: 'POST', headers: { 'Content-Type': wav ? 'audio/wav' : 'application/json' }, body: wav ? body : JSON.stringify(body) });
-  const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(out.error || 'Something went wrong. Please try again.');
-  return out;
-}
-
-/** Runs one job from a button, keeps the button from being pressed twice, and shows what went wrong. */
-function press(button, status, job) {
-  $(button).onclick = async () => {
-    $(button).disabled = true;
-    try { await job(); } catch (err) { say(status, err.message, true); } finally { $(button).disabled = false; }
-  };
-}
 
 function hangCard() { stage.setCard(picture ?? plainCard($('name').value.trim(), $('track').value)); }
 
@@ -77,47 +60,12 @@ $('name').oninput = $('track').onchange = () => { if (!picture) hangCard(); };
 $('play').onclick = () => playSoon(on);
 $('sample').onclick = () => playSoon({ ...sample, name: $('name').value.trim() || 'Asha' });
 
-const recorder = new Recorder();
-let mic = null;
-$('mic').onclick = async () => {
-  const label = (state, text) => { $('mic').dataset.state = state; $('mic').lastChild.textContent = text; };
-  if ($('mic').dataset.state === 'listening') return recorder.stop();
-  if ($('mic').dataset.state !== 'idle') return;
-  label('thinking', 'One moment');
-  try {
-    mic ??= new AudioContext();
-    await mic.resume();
-    if (!recorder.node) await recorder.open(mic);
-    label('listening', 'Tap when done'); say('micStatus', 'Listening');
-    const wav = await recorder.record((level) => $('mic').style.setProperty('--level', level));
-    if (!wav) return say('micStatus', "I didn't hear anything. Try again, a little closer.");
-    label('thinking', 'Writing it down');
-    const { text } = await api('hear', wav);
-    if (!text) return say('micStatus', "I couldn't make that out. Try once more, or type it.");
-    $('story').value = `${$('story').value.trim()} ${text}`.trim();
-    say('micStatus', 'Got it. Tap again to add more.');
-  } catch (err) {
-    say('micStatus', err.name === 'NotAllowedError' ? 'The microphone is blocked. You can type instead.' : err.message, true);
-  } finally { label('idle', 'Tap and talk'); }
-};
-
-const when = new Intl.DateTimeFormat('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-press('fetch', 'gitStatus', async () => {
-  say('gitStatus', 'Asking GitHub'); $('commits').replaceChildren();
-  const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - Number($('since').value));
-  const { commits } = await api('commits', { repo: $('repo').value, since: from.toISOString() });
-  $('commits').append(...commits.map((c) => {
-    const row = document.createElement('label'), tick = document.createElement('input'), at = document.createElement('b'), words = document.createElement('span');
-    tick.type = 'checkbox'; tick.checked = true; at.textContent = when.format(new Date(c.at)); words.textContent = c.text;
-    row.append(tick, at, words);
-    return row;
-  }));
-  say('gitStatus', commits.length ? 'Untick anything you want to keep out of the show.' : 'No commits in those days.');
-});
+listenTo('mic', 'micStatus', 'story');
+readCommits();
 
 const material = () => ({
   name: $('name').value, track: $('track').value, story: $('story').value,
-  commits: [...$('commits').children].filter((row) => row.children[0].checked).map((row) => ({ at: row.children[1].textContent, text: row.children[2].textContent })),
+  commits: commitsPicked(),
 });
 
 /** Today up to 29 December, the last evening to post before the hackathon closes. After that, just the next five days. */
@@ -166,11 +114,6 @@ $('x').oninput = () => {
 const copy = (from) => async () => { await navigator.clipboard.writeText($(from).value); say('copyStatus', 'Copied.'); };
 press('copyLinkedin', 'copyStatus', copy('linkedin'));
 press('copyX', 'copyStatus', copy('x'));
-function save(file, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-}
 press('comic', 'filmStatus', async () => {
   await put(show);
   const pictures = await stage.comic();

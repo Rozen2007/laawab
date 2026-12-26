@@ -1,17 +1,24 @@
 // The Sarvam calls Laawab is made of. Plain fetch, no SDK, so each request is easy to read.
 async function call(path, init, timeoutMs = 30_000) {
   const base = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
-  const res = await fetch(base + path, {
+  const send = () => fetch(base + path, {
     ...init,
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY || '', ...init.headers },
     signal: AbortSignal.timeout(timeoutMs),
   });
+  let res = await send();
+  for (let wait = 1500; res.status === 429 && wait < 7000; wait *= 2) { // busy: give it a moment, twice longer each time
+    await new Promise((r) => { setTimeout(r, wait + Math.random() * 1000); });
+    res = await send();
+  }
   if (!res.ok) throw new Error(`Sarvam ${path} answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res.json();
 }
 
 const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const chat = async (body, timeoutMs) => (await call('/v2/chat/completions', json(body), timeoutMs)).choices[0].message.content;
+
+const withPicture = (text, jpeg) => [{ type: 'text', text }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${jpeg.toString('base64')}` } }];
 
 /** Saaras v4: speech to text. No keyterms: in testing they replaced words that were really spoken. */
 export async function listen(wav) {
@@ -33,14 +40,14 @@ export async function speak(text, language, voice) {
  * Asks models on Sarvam's Token Factory in order, and returns the first answer that `read` accepts.
  * Plain text on purpose: with a JSON schema the models skip their thinking, and long scripts came back cut off.
  */
-export async function write(models, system, user, read) {
+export async function write(models, system, user, read, { maxTokens = 9000, timeoutMs = 45_000, effort, temperature = 0.8, picture } = {}) {
   let problem;
   for (const model of models) {
     try {
       const answer = await chat({
-        model, temperature: 0.8, max_tokens: 9000, ...(model === 'sarvam-105b' && { reasoning_effort: 'high' }),
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-      }, 45_000);
+        model, temperature, max_tokens: maxTokens, ...(effort && { reasoning_effort: effort }),
+        messages: [{ role: 'system', content: system }, { role: 'user', content: picture ? withPicture(user, picture) : user }],
+      }, timeoutMs);
       return read(answer ?? '');
     } catch (err) {
       console.error(`${model}: ${err.message}`);
@@ -53,8 +60,5 @@ export async function write(models, system, user, read) {
 /** Gemma 4 on Sarvam's Token Factory: looks at a picture and answers in words. */
 export const look = (jpeg, prompt) => chat({
   model: 'gemma4', temperature: 0, max_tokens: 300,
-  messages: [{ role: 'user', content: [
-    { type: 'text', text: prompt },
-    { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${jpeg.toString('base64')}` } },
-  ] }],
+  messages: [{ role: 'user', content: withPicture(prompt, jpeg) }],
 });
