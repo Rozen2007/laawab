@@ -209,7 +209,7 @@ test('speaks in somebody\'s own voice only after they agreed out loud', async ()
 });
 
 test('dubs only a voice that Laawab made, and only a few times a day', async () => {
-  const { mp3Seconds } = await import('../dub.js'), lines = [{ english: 'One.', say: 'One.' }, { english: 'Two.', say: 'Two.' }];
+  const { mp3Seconds } = await import('../sound.js'), lines = [{ english: 'One.', say: 'One.' }, { english: 'Two.', say: 'Two.' }];
   const mp3 = (s) => { const m = Buffer.alloc(16_000 * s); m.writeUInt32BE(0xfff3c0c4, 0); return m; }; // 128 kbit a second, like Bulbul's
   assert.deepEqual([mp3Seconds(mp3(12)), mp3Seconds(Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 10]), Buffer.alloc(10), mp3(3)])), mp3Seconds(Buffer.from('nope'))], [12, 3, 0]);
   const voiced = async (s) => { stub.audio = mp3(s).toString('base64'); const out = await (await post('/api/film/voice', { lines, language: 'en-IN', voice: 'dry' })).json(); stub.audio = 'bXAz'; return out; };

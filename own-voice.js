@@ -15,7 +15,6 @@ export function agreed(heard, language) {
   const said = new Set(words(heard)), wanted = [...new Set(words(PASSAGES[language]))], must = language === 'hi' ? ['अपनी', 'नकल'] : ['own', 'voice', 'copy'];
   return must.every((w) => said.has(w)) && wanted.filter((w) => said.has(w)).length >= wanted.length * 0.7;
 }
-export const seconds = (wav) => (wav.length - 44) / 32_000; // our recordings are 16 kHz, 16 bit, one channel
 /** A note that a sound passed our own checks: `mine` is a recording of somebody who agreed, `film` is a voice that Laawab made. */
 export const prove = (sound, what) => sign(sound, what).toString('base64');
 export function proven(sound, what, proof) {
