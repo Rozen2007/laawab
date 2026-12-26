@@ -1,13 +1,14 @@
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
-import { askOne, design, findIdeas, inventedNumbers, looksLike, lookOf, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
+import { askOne, design, findIdeas, inventedNumbers, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
 import { drawSlides, dropStrays, fixSlides, lostWords, writeSlides } from './carousel.js';
 import { dub, DUB_LANGUAGES, forDub, LONGEST, mp3Seconds } from './dub.js';
 import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, voiceFor, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
 import { addressOf, tooDear, use } from './limits.js';
+import { looksLike, lookOf } from './looks.js';
 import { cost, dubbed, listen, speak, speakLike } from './sarvam.js';
 import { agreed, PASSAGES, prove, proven, seconds } from './own-voice.js';
 import { cleanPoster, lettering } from './poster.js';
