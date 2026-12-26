@@ -63,8 +63,9 @@ function jpeg(base64) {
 function material(input) {
   const story = text(input.story, 3000);
   const commits = (Array.isArray(input.commits) ? input.commits : []).slice(0, 30).map((c) => ({ at: text(c?.at, 40), text: text(c?.text, 140) })).filter((c) => c.text);
-  if (story.length < 30 && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What went wrong, and what happened next?');
-  return { name: text(input.name, 40), answer: text(input.answer, 1000), shown: text(input.shown, 900), tone: text(input.tone, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
+  const before = (Array.isArray(input.earlier) ? input.earlier : []).slice(-4).map((e) => ({ when: text(e?.when, 30), told_us: text(e?.told_us, 700), post_said: text(e?.post_said, 120) })).filter((e) => e.told_us);
+  if (story.length < 30 && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What happened, and what came next?');
+  return { name: text(input.name, 40), answer: text(input.answer, 1000), ...(before.length && { earlier: before }), shown: text(input.shown, 900), tone: text(input.tone, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
 }
 
 function ideaOf(given) {

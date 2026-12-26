@@ -3,6 +3,8 @@ import { covered, cutOff, numbered, pieces, whole } from './cover.js';
 import { board, Film, mend } from './film.js';
 import { loadFonts, render, resize } from './paint.js';
 import { pdf } from './pdf.js';
+import { earlier, episodes, forget, keep, when } from './series.js';
+import { useExample } from './example.js';
 import { api, commitsPicked, listenTo, press, readCommits, record, save, say } from './story.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,7 +14,8 @@ let before = []; // earlier versions of the chosen post
 let round = 0; // goes up when new ideas are asked for, so late designs of old ones are dropped
 let photo = null; // the picture they added, with people covered. It stays in the browser at full size, and a small copy goes to the model
 
-const material = () => ({ name: $('name').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', tone: $('tone').value, commits: commitsPicked() });
+let going = null; // the project whose series goes on, if one does
+const material = () => ({ name: $('name').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', tone: $('tone').value, commits: commitsPicked(), ...(going && { earlier: earlier(going) }) });
 const open = (id) => { $(id).hidden = false; $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 const jpeg = (canvas) => canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
 const withPhoto = () => photo && { photo: photo.small };
@@ -69,6 +72,7 @@ async function pick(idea, made, card) {
   chosen = { idea, ...made }; before = [];
   $('filmBox').hidden = $('deckBox').hidden = true; film?.stop(); reel = null; slides = null;
   put(); open('result');
+  keep({ id: `${born}-${round}`, name: $('name').value.trim() || going || 'My project', story: [$('story').value, $('answer').value].filter(Boolean).join(' '), line: idea.line, canvas: made.canvas });
   api('chosen', { idea, poster: made.poster }).catch(() => {}); // only makes the next person's ideas more different
   await draft().catch((err) => say('draftStatus', err.message, true));
 }
@@ -327,6 +331,25 @@ $('x').oninput = () => {
   say('xCount', `${n} of 280 characters`, n > 280);
 };
 for (const [button, from, status] of [['copyX', 'x', 'copyStatus'], ['copyLinkedin', 'linkedin', 'copyStatus'], ['copyOther', 'other', 'copy2Status']]) press(button, status, async () => { await navigator.clipboard.writeText($(from).value); say(status, 'Copied.'); });
+
+// Where the last post stopped. Somebody who comes back is asked what happened since.
+const born = Date.now();
+function shelf(name) {
+  going = name;
+  $('shelf').hidden = !name; $('why').hidden = Boolean(name);
+  $('ask').textContent = name ? 'What happened since?' : 'What are you building, and what happened?';
+  if (!name) { $('name').value = ''; return; }
+  $('name').value = name === 'My project' ? '' : name;
+  $('episodes').replaceChildren(...episodes().filter((e) => e.name === name).slice(-4).map((e) => {
+    const item = document.createElement('li'), at = document.createElement('small');
+    at.textContent = when(e.at); item.append(Object.assign(new Image(), { src: e.picture, alt: e.line }), at);
+    return item;
+  }));
+}
+shelf(episodes().at(-1)?.name ?? null);
+$('fresh').onclick = () => { shelf(null); $('story').focus(); };
+$('forget').onclick = () => { forget(); shelf(null); };
+useExample(({ story }) => { shelf(null); $('story').value = story; $('name').value = ''; $('story').scrollIntoView({ block: 'center' }); $('next').focus({ preventScroll: true }); });
 
 listenTo('mic', 'micStatus', 'story'); listenTo('mic2', 'mic2Status', 'answer'); listenTo('mic3', 'mic3Status', 'wish');
 readCommits();

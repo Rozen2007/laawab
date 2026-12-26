@@ -4,20 +4,39 @@
 
 Your build is a series. Laawab writes the next episode.
 
-**Try it: [laawab.onrender.com](https://laawab.onrender.com/)** (if nobody has used it for a while, the first page takes about a minute to wake up)
+**[Try it live](https://laawab.onrender.com/)**. If nobody has used it for a while, the first page takes about a minute to wake up. Press "See a finished one" to look at a whole run without typing or waiting.
 
-Laawab turns what happened while you were building into a post that could only be yours. You say what you are building and what happened. The post takes its shape from that moment, not from a template, so no two look the same.
+[![Watch Laawab make a post, a film and the next episode, in one minute](docs/demo.jpg)](docs/demo.mp4)
 
-Use it in two ways:
+*One minute of the real app with a true story. Only the waiting is sped up, and the corner says how long it was. [Watch it](docs/demo.mp4).*
 
-- **To track your progress.** Tell it each day what moved: a part that works at last, a first user, something you gave up on. Every step becomes a post of its own, and none looks like the one before.
-- **When you find a bug.** Tell it what broke, and the bug becomes the post.
+## What it is for
 
-The name is *bawaal*, which means chaos, read backwards. It also sounds like *laajawaab*, which means brilliant.
+You want to post more about what you build. You sit down, and it comes out as "excited to share". So you post once, and then never again.
 
-Built for the Sarvam Year-End Hackathon, for the Post More Online track.
+With Laawab you say what happened today, the way you would tell a friend, in your own language. It comes back as a designed post, a short film or a carousel, with captions for X and LinkedIn that sound like you. Use it **to track your progress**, a step at a time, or **when you find a bug**. Tomorrow it shows you your last post and asks what happened since, so your build turns into a series.
 
-> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions, and so does a short film of it with a voice. New the same day: it writes the way you talk, turns a story with steps into a carousel, translates your captions, and can speak a film in your own voice.
+## What is different
+
+- **No templates.** Post writers give everybody the same card with other words. Here the idea comes from what happened to you, and the layout from the idea. A list of what others have posted keeps the next one from looking alike.
+- **It doesn't make things up for you.** Every caption is read by two checkers against what you said. Sarvam Prism gives each sentence a probability, and what you never said is taken out or shown to you.
+- **The words are the film.** There is no stock footage and no drawn pictures. The words are counted, struck out and shoved off the page in time with the voice, and the last frame is your post.
+- **It remembers, but not on a server.** Your series stays in your own browser.
+
+The name is *bawaal*, which means chaos, read backwards. Built for the Sarvam Year-End Hackathon, for the Post More Online track.
+
+## Set it up
+
+You need Node 22 and a [Sarvam key](https://indus.sarvam.ai/key-management). There are no packages to install.
+
+```bash
+git clone https://github.com/Rozen2007/laawab && cd laawab
+cp .env.example .env              # put your key after SARVAM_API_KEY=
+node --env-file=.env server.js    # then open http://localhost:3000
+npm test                          # uses a stand-in for Sarvam, no key needed
+```
+
+Without a key the page opens and shows the finished example, but it can't make posts.
 
 ## Built with Sarvam AI
 
@@ -54,6 +73,7 @@ flowchart TD
     I --> J
     J --> K["Download it, with drafts<br/>for X and LinkedIn"]
     K --> L["You post it yourself"]
+    L -. "tomorrow: what happened since?" .-> A
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
     class A,B,C,D,E,F,G,H,I,J,K,L,T now
@@ -65,6 +85,7 @@ flowchart TD
 flowchart LR
     subgraph browser["Your browser"]
         UI["Post page: story, ideas, changes, captions<br/>make.js, story.js"]
+        SERIES["Your last posts, kept on your device<br/>series.js"]
         COVER["Covers names and faces in a screenshot<br/>cover.js"]
         FILM["Plays the film in time with the voice,<br/>and saves it as a video<br/>film.js, camera.js"]
         MIC["Microphone to WAV<br/>recorder.js"]
@@ -96,6 +117,7 @@ flowchart LR
     MIC --> UI
     UI --> API
     UI --> COVER
+    UI --> SERIES
     UI --> FILM --> FRAME
     UI --> FRAME
     API --> WRITER --> SARV
@@ -118,7 +140,7 @@ flowchart LR
     API --> FONTS
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
-    class UI,COVER,FILM,SCRIPT,SLIDES,TTS,CLONE,MAYURA,PRISM,OWN,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
+    class UI,SERIES,COVER,FILM,SCRIPT,SLIDES,TTS,CLONE,MAYURA,PRISM,OWN,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
 ```
 
 The Sarvam key stays on the server and is never sent to the browser.
@@ -165,18 +187,6 @@ If your story has steps, "Make the carousel" adds three to five slides after you
 2. A model lays the slides out as one piece of work in your post's typefaces and colours, with lettering only. Code takes out stray words and shapes, and reports words that are missing or out of order. A model that can see corrects them.
 3. Change it by typing, then save it as a PDF, which is what LinkedIn takes, or as pictures for X. The PDF is made in your browser (`pdf.js`).
 
-## Run it
-
-Needs Node 22. There is nothing to install.
-
-```bash
-cp .env.example .env   # add your Sarvam key
-node --env-file=.env server.js
-npm test               # uses a stand-in for Sarvam, no key needed
-```
-
-Without a key the page opens, but it can't make posts.
-
 ## Putting it online
 
 `render.yaml` sets it up on Render's free plan: [deploy it](https://render.com/deploy?repo=https://github.com/Rozen2007/laawab), and paste your Sarvam key when their page asks. The key stays on the server and is never sent to a browser. A free copy sleeps after 15 quiet minutes and takes about a minute to wake, and it then forgets its list of used posts and its counts.
@@ -199,7 +209,7 @@ Most of the money went to GLM 5.3 for layouts. Set side by side on the same idea
 
 ## Privacy
 
-Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab itself keeps none of it. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
+Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab's server keeps none of it. Your last posts and the stories behind them stay in your own browser, and go along when you make the next one. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
 
 ## What has been checked
 

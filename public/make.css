@@ -6,7 +6,7 @@ header{display:flex;justify-content:space-between;align-items:center;height:76px
 #logo{font:900 24px/1 Archivo,system-ui,sans-serif;font-stretch:125%;letter-spacing:-.04em;background:none;color:var(--ink);padding:0;min-height:44px;text-transform:lowercase}
 a{color:var(--ink);text-underline-offset:4px}
 h1{font-size:clamp(46px,6.1vw,96px);line-height:.92;letter-spacing:-.03em;font-weight:800;font-stretch:78%;margin:0;text-wrap:balance}
-.lead{font-size:clamp(18px,1.6vw,23px);line-height:1.35;margin:22px 0 clamp(36px,7vh,80px)}
+.lead{font-size:clamp(18px,1.6vw,23px);line-height:1.35;margin:22px 0 24px}.look{margin-bottom:clamp(30px,5vh,56px)}.look .status{margin:0}
 h2{font-size:clamp(34px,4vw,60px);line-height:.95;letter-spacing:-.03em;font-weight:800;font-stretch:78%;margin:0 0 28px}
 h3{font-size:26px;line-height:1.05;letter-spacing:-.02em;font-weight:800;font-stretch:78%;margin:44px 0 16px}
 section{padding-block:clamp(40px,8vh,90px);scroll-margin-top:0}
@@ -54,6 +54,12 @@ details{margin:10px 0 24px}summary{font-weight:700;cursor:pointer;min-height:44p
 #picture{display:block;width:100%;aspect-ratio:4/5;background:var(--field);position:sticky;top:0}
 .edit{padding:clamp(28px,6vh,64px) max(20px,4vw) 72px clamp(20px,4vw,72px)}.edit h2:not(:first-child){margin-top:64px}
 footer{background:var(--ink);color:#fff}footer{padding-block:32px 40px}footer p{margin:0 0 12px;font-size:16px;max-width:75ch}footer details{margin-inline:max(20px,4vw)}footer details p{padding-inline:0}footer summary{font-size:16px;margin-bottom:12px}
-@media(max-width:820px){.start,.work{grid-template-columns:minmax(0,1fr)}.example,#picture{position:static}.example{max-height:none}#ideas{grid-template-columns:minmax(0,1fr);max-width:440px}}
+#example{background:var(--field)}#example>h3{margin-top:56px}#example .told p{font-size:21px;max-width:44ch}#exampleCaption{white-space:pre-line}#example h3{max-width:26ch}
+.told{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,72px);align-items:start}.told h3{margin-top:28px}
+#example select{background-color:#fff;max-width:340px}#exampleFilm{display:block;width:100%;max-width:480px;height:auto;background:#fff}
+.strip{display:flex;gap:16px;overflow-x:auto;padding-bottom:12px;margin-bottom:32px}.strip img{display:block;flex:none;width:min(72%,340px);height:auto}
+#episodes{display:flex;gap:12px;list-style:none;margin:0;padding:0}#episodes li{flex:0 1 108px}#episodes img{display:block;width:100%;height:auto}#episodes small{display:block;font-size:16px;color:var(--soft);margin-top:6px}
+#shelf{margin-bottom:36px}#shelf h2{font-size:30px;margin-bottom:16px}
+@media(max-width:820px){.told{grid-template-columns:minmax(0,1fr)}.start,.work{grid-template-columns:minmax(0,1fr)}.example,#picture{position:static}.example{max-height:none}#ideas{grid-template-columns:minmax(0,1fr);max-width:440px}}
 .status + button{margin-top:14px}
 #translated{margin-top:26px}

@@ -252,3 +252,11 @@ test('stops for the day when the models have cost enough', async () => {
   assert.deepEqual([tooDear(0), tooDear(4), tooDear(6)], [false, false, true]);
   delete process.env.DAILY_RUPEES;
 });
+
+test('tells the models what was posted before, and that it is background', async () => {
+  const from = seen.length;
+  await post('/api/ideas', { ...story, earlier: [{ when: 'yesterday', told_us: 'The bracket broke.', post_said: 'One bracket' }, { when: 'today' }] });
+  const asked = JSON.parse(seen.slice(from).find((s) => s.body?.messages?.[0].content.includes('You are the creative director')).body.messages[1].content);
+  assert.deepEqual(asked.earlier_posts, [{ when: 'yesterday', told_us: 'The bracket broke.', post_said: 'One bracket' }]);
+  assert.match(asked.about_earlier_posts, /background/);
+});

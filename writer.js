@@ -1,4 +1,5 @@
 // Writes the captions that go with a post, and checks them against what the builder said.
+import { seriesOf } from './designer.js';
 import { decide, translate, write } from './sarvam.js';
 
 const CHECKERS = ['glm5.3-flash', 'gemma4'];
@@ -10,7 +11,7 @@ export const clean = (s, max) => {
 };
 
 /** What the builder gave us, as data. Commit times are already in the builder's own time zone. */
-const facts = ({ name, story, commits }) => JSON.stringify({ builder: name || 'a builder', told_us: story, commits });
+const facts = ({ name, story, commits, earlier }) => JSON.stringify({ project: name || '(no name given)', told_us: story, commits, ...seriesOf(earlier) });
 
 export const POST_LANGUAGES = { same: 'the language, the mix of languages and the alphabet that told_us is written in', en: 'plain English', hinglish: 'Hinglish in English letters, the way friends text' };
 export const X_TAGS = '@SarvamAI @SarvamForDevs #SarvamYearEndHackathon';
