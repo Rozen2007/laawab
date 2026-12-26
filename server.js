@@ -90,7 +90,8 @@ function linesOf(given) {
 }
 
 const routes = {
-  'GET /api/hello': async () => ({ live: Boolean(process.env.SARVAM_API_KEY), languages: LANGUAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
+  'GET /api/hello': async ({ req }) => ({ live: Boolean(process.env.SARVAM_API_KEY), counted: Boolean(process.env.VISITOR_HEADER && req.headers[process.env.VISITOR_HEADER.toLowerCase()]), // whether each visitor has their own limit
+    languages: LANGUAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
 
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);

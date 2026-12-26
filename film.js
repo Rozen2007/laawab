@@ -50,7 +50,7 @@ export async function writeLines(input, idea, language) {
 - It is about ONE thing that happened: the one in the post. Leave out everything else they told us, even if it is good.
 - Line 1 stops somebody scrolling: the strangest true thing, stated flatly. Never a greeting, a question, or "so".
 - Every next line makes it worse or turns it. Leave out whatever can be left out.
-- The last line is said over the finished post. It does not read the post aloud: it is the dry afterthought that makes the post land. It is the funniest line, and it is short.
+- The last line is said over the finished post. It does not read the post aloud: it is the dry afterthought that makes the post land. It is the funniest line, and it is short. It never says why something exists, what caused it or what it was worth, unless they said so.
 - No line says again what an earlier line, or the post, already said. No line introduces or advertises what they built.
 - A stranger who does not code has to follow every line.
 - No dashes. Say "4:17" and other numbers the way people say them.

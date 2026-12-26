@@ -4,6 +4,8 @@
 
 Your build is a series. Laawab writes the next episode.
 
+**Try it: [laawab.onrender.com](https://laawab.onrender.com/)** (if nobody has used it for a while, the first page takes about a minute to wake up)
+
 Laawab turns what happened while you were building into a post that could only be yours. You say what you made and what went wrong. The post takes its shape from that moment, not from a template, so no two look the same.
 
 The name is *bawaal*, which means chaos, read backwards. It also sounds like *laajawaab*, which means brilliant.
@@ -157,6 +159,8 @@ Your story, recordings, commits, screenshots and sample posts go to Sarvam's mod
 
 Posts have been made with the real models from five stories, several times each, using the whole page in Chrome. Three posts take about 30 to 90 seconds. Quality varies: many could be posted as they are, some are plain, and sometimes one or two of the three are dropped. A wrong word can still slip in, so read every word before you post. The page fits a phone-sized window, but real phones have not been tested.
 
-Films have been made with the real models from five stories. They take about 20 to 45 seconds to make. Saving gives an MP4, but whether X accepts it depends on the browser: the test Chrome wrote a format X may refuse, and the page says so when that happens. Nobody has checked yet how natural the languages other than English sound.
+Films have been made with the real models from five stories. They take about 20 to 45 seconds to make. Saving gives an MP4. On a Mac it is H.264 with AAC sound, which X accepts. Some other browsers write a format X may refuse, and the page says so when that happens. Nobody has checked yet how natural the languages other than English sound.
+
+The live site was used from start to finish on a Mac on 26 December 2026: a chat screenshot with its names covered, three posts in 25 seconds, a change in words, captions, a film in 52 seconds, and the saved video.
 
 Speech to text and the captions have been run against the real Sarvam API. The automatic tests use a stand-in for Sarvam. Still to check: real GitHub repos and real phones.
