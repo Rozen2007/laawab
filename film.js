@@ -1,5 +1,5 @@
 // Turns a finished post into a short film: a few spoken lines, one scene for each, in the post's own look, ending on the post itself.
-import { facts, faceList, IGNORE, JUDGES, LAYERS, PHOTO, QUICK, THINKERS, voiceOf } from './designer.js';
+import { DRAWERS, faceList, facts, IGNORE, JUDGES, LAYERS, PHOTO, QUICK, THINKERS, voiceOf } from './designer.js';
 import { cleanLayer, readJson } from './poster.js';
 import { write } from './sarvam.js';
 import { clean } from './writer.js';
@@ -12,7 +12,7 @@ const EXITS = ['cut', 'slide', 'fall'];
  * BULBUL=v4-flash turns those on. Languages without one stay on v3.
  */
 export const NARRATORS = {
-  dry: { is: 'Dry and calm, a man', voice: { speaker: 'rahul', pace: 1.02, temperature: 0.4 }, flash: { 'en-IN': 'dev_en_conversational', 'hi-IN': 'rahul_hi_conversational' } },
+  dry: { is: 'Dry and calm, a man', voice: { speaker: 'rahul', pace: 1.02, temperature: 0.4 }, flash: { 'en-IN': 'sunny_en_social', 'hi-IN': 'rahul_hi_conversational' } },
   warm: { is: 'Warm and close, a woman', voice: { speaker: 'ishita', pace: 1.02, temperature: 0.4 }, flash: { 'en-IN': 'neha_en_latenight', 'hi-IN': 'roopa_hi_companion' } },
   bright: { is: 'Bright and quick, a woman', voice: { speaker: 'ritu', pace: 1.06, temperature: 0.4 }, flash: { 'en-IN': 'simran_en_sales', 'hi-IN': 'ritu_hi_customer' } },
   deep: { is: 'Deep and serious, a man', voice: { speaker: 'ashutosh', pace: 0.98, temperature: 0.4 }, flash: { 'en-IN': 'varun_en_suspense', 'hi-IN': 'ratan_hi_documentary' } },
@@ -130,7 +130,7 @@ const storyboard = (lines, poster) => `LINES AND SCREENS\n${lines.slice(0, -1).m
 /** Lays out every scene but the last, which is the post. */
 export async function drawScenes(input, lines, poster, hasPhoto) {
   const count = lines.length - 1;
-  return write(['glm5.3', 'glm5.3-flash'], `${studio(hasPhoto, faceList(poster))}\nAnswer with only this JSON, with exactly ${count} scenes: {"scenes": [{"paper": "#hex", "layers": [...]}, ...]}`, storyboard(lines, poster), (a) => readScenes(a, count, hasPhoto), { effort: 'low', maxTokens: 16_000, timeoutMs: 110_000 });
+  return write(DRAWERS, `${studio(hasPhoto, faceList(poster))}\nAnswer with only this JSON, with exactly ${count} scenes: {"scenes": [{"paper": "#hex", "layers": [...]}, ...]}`, storyboard(lines, poster), (a) => readScenes(a, count, hasPhoto), { effort: 'low', maxTokens: 16_000, timeoutMs: 110_000 });
 }
 
 /** Sees all scenes side by side as they came out, and corrects them. */

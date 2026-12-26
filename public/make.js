@@ -215,7 +215,7 @@ async function shoot() {
     return { ...made, canvas, faults: [...made.faults, ...faults, ...trial.still()] };
   };
   let best = await seen(first);
-  for (let i = 0; i < FIXES && (!i || best.faults.length); i++) {
+  for (let i = 0; i < FIXES && (!i || best.faults.some((f) => !/nothing moves/.test(f))); i++) { // a still moment alone isn't worth a second round
     say('filmStatus', 'Watching it and fixing what’s off');
     try {
       const next = await api('film/scenes', { ...base, scenes: best.scenes.slice(0, -1), faults: best.faults, picture: jpeg(best.canvas) });
@@ -254,7 +254,7 @@ press('revoice', 'spokenStatus', async () => {
   needVoice($('filmVoice').value);
   say('spokenStatus', 'Recording it');
   const was = reel, lines = was.lines.map((l, i) => ({ ...l, say: now[i], ...(was.language === 'en-IN' && { english: now[i] }) })); film.stop();
-  const { audio } = await api('film/voice', { lines, language: was.language, voice: $('filmVoice').value });
+  const { audio } = await api('film/voice', { lines, language: was.language, ...inVoice($('filmVoice').value) });
   if (reel !== was) return;
   reel = { ...was, lines, audio }; await film.load(reel); say('spokenStatus', 'Done. Press play.');
 });
@@ -312,21 +312,21 @@ async function draft() {
   say('draftStatus', posts.doubts.length ? `You may not have said this. ${posts.doubts.join(' ')}` : posts.checked ? 'Checked against your story. Read it once yourself before you post.' : 'I couldn’t check this against your story. Read every fact before you post.', posts.doubts.length > 0);
 }
 press('draft', 'draftStatus', draft);
-press('translate', 'translateStatus', async () => {
-  if (!$('x').value.trim() || !$('linkedin').value.trim()) return say('translateStatus', 'There is no caption to translate yet.', true);
+for (const [button, from, site] of [['translateX', 'x', 'X'], ['translateLinkedin', 'linkedin', 'LinkedIn']]) press(button, 'translateStatus', async () => {
   const language = $('otherLanguage').value, name = $('otherLanguage').selectedOptions[0].text;
   say('translateStatus', `Translating into ${name}`);
-  const posts = await api('posts/translate', { x: $('x').value, linkedin: $('linkedin').value, language, gender: $('gender').value });
-  $('x2').value = posts.x; $('linkedin2').value = posts.linkedin; $('x2').lang = $('linkedin2').lang = language; $('x2').oninput();
-  $('translated').hidden = false;
-  say('translateStatus', posts.numbersKept ? `Here it is in ${name}. If you can’t read it, ask somebody who can before you post it.` : `A number changed on the way into ${name}. Compare it with your caption before you post it.`, !posts.numbersKept);
+  const { text, numbersKept } = await api('posts/translate', { post: $(from).value, language, gender: $('gender').value });
+  $('other').value = text; $('other').lang = language; $('translatedFor').textContent = `For ${site}, in ${name}`;
+  const count = () => { const n = [...$('other').value].length; say('otherCount', site === 'X' ? `${n} of 280 characters` : '', n > 280); };
+  $('other').oninput = count; count(); $('translated').hidden = false;
+  say('translateStatus', numbersKept ? 'Done. If you can’t read it, ask somebody who can before you post it.' : 'A number changed on the way. Compare it with your caption before you post it.', !numbersKept);
 });
-for (const [box, link, count] of [['x', 'openX', 'xCount'], ['x2', 'openX2', 'x2Count']]) $(box).oninput = () => {
-  const n = [...$(box).value].length;
-  $(link).href = `https://x.com/intent/post?text=${encodeURIComponent($(box).value)}`;
-  say(count, `${n} of 280 characters`, n > 280);
+$('x').oninput = () => {
+  const n = [...$('x').value].length;
+  $('openX').href = `https://x.com/intent/post?text=${encodeURIComponent($('x').value)}`;
+  say('xCount', `${n} of 280 characters`, n > 280);
 };
-for (const [button, from, status] of [['copyX', 'x', 'copyStatus'], ['copyLinkedin', 'linkedin', 'copyStatus'], ['copyX2', 'x2', 'copy2Status'], ['copyLinkedin2', 'linkedin2', 'copy2Status']]) press(button, status, async () => { await navigator.clipboard.writeText($(from).value); say(status, 'Copied.'); });
+for (const [button, from, status] of [['copyX', 'x', 'copyStatus'], ['copyLinkedin', 'linkedin', 'copyStatus'], ['copyOther', 'other', 'copy2Status']]) press(button, status, async () => { await navigator.clipboard.writeText($(from).value); say(status, 'Copied.'); });
 
 listenTo('mic', 'micStatus', 'story'); listenTo('mic2', 'mic2Status', 'answer'); listenTo('mic3', 'mic3Status', 'wish');
 readCommits();

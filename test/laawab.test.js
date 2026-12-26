@@ -182,9 +182,9 @@ test('hears how somebody talks, and passes it to whoever writes for them', async
 test('tells a story with steps in slides, and says when there are none', async () => {
   const idea = { line: 'One bracket', form: 'One word', kind: 'one word' }, made = await (await post('/api/design', { ...story, answer: '', idea })).json();
   const { words } = await (await post('/api/slides/words', { ...story, idea })).json();
-  assert.deepEqual(words.map((w) => [w.big, w.small]), [['I looked all night', 'Everywhere else first.'], ['Then I saw it', ''], ['One bracket was missing', 'It works now.']]);
+  assert.deepEqual(words.map((w) => [w.big, w.small]), [['I looked all night', ''], ['Then I saw it', ''], ['One bracket was missing', 'It works now.']]);
   const base = { ...story, words, poster: made.poster }, { deck, faults } = await (await post('/api/slides', base)).json();
-  assert.deepEqual(deck.map((s) => s.layers.length), [2, 1, 1]); // no dots or frames
+  assert.deepEqual(deck.map((s) => s.layers.length), [1, 1, 1]); // no dots or frames, and not the line that went
   assert.ok(faults.some((f) => f.startsWith('Slide 4: the words "it works now" are missing')));
   assert.equal((await (await post('/api/slides', { ...base, deck, faults, picture: card })).json()).deck.length, 3);
   assert.equal((await post('/api/slides', { ...base, deck: [], picture: card })).status, 400);
@@ -220,17 +220,16 @@ test('finds the lines in one recording by its pauses', () => {
   assert.equal(cues({ getChannelData: () => data, sampleRate: rate }, Array(9).fill('More lines than pauses.')).length, 9);
 });
 
-test('translates both captions with Mayura, in pieces it accepts, and leaves the tags alone', async () => {
+test('translates a caption with Mayura, in pieces it accepts, and leaves the tags alone', async () => {
   const long = 'One line of the story, told again. '.repeat(45).trim(), from = seen.length;
-  const out = await (await post('/api/posts/translate', { x: 'It took 3 hours.\n\n@SarvamAI #Year', linkedin: `${long}\n\nIt works now.\n\n#SarvamAI`, language: 'ta-IN', gender: 'Female' })).json();
+  const out = await (await post('/api/posts/translate', { post: `${long}\n\nIt took 3 hours.\n\n@SarvamAI #Year`, language: 'ta-IN', gender: 'Female' })).json();
   const sent = seen.slice(from).filter((s) => s.path === '/translate').map((s) => s.body);
-  assert.equal(out.x, '[ta-IN] It took 3 hours.\n\n@SarvamAI #Year');
-  assert.match(out.linkedin, /\n\n\[ta-IN\] It works now\.\n\n#SarvamAI$/);
+  assert.match(out.text, /\n\n\[ta-IN\] It took 3 hours\.\n\n@SarvamAI #Year$/);
   assert.equal(out.numbersKept, true);
-  assert.ok(sent.length === 4 && sent.every((b) => b.input.length <= 1000 && b.model === 'mayura:v1' && b.speaker_gender === 'Female' && !/[#@]/.test(b.input)));
+  assert.ok(sent.length === 3 && sent.every((b) => b.input.length <= 1000 && b.model === 'mayura:v1' && b.speaker_gender === 'Female' && !/[#@]/.test(b.input)));
   assert.equal(pieces(long).join(' '), long);
   assert.equal(pieces('x'.repeat(2100)).length, 3);
-  for (const bad of [{ language: 'toString' }, { language: 'ta-IN', gender: 'x' }, { language: 'ta-IN', x: '' }]) assert.equal((await post('/api/posts/translate', { x: 'a', linkedin: 'b', ...bad })).status, 400);
+  for (const bad of [{ language: 'toString' }, { language: 'ta-IN', gender: 'x' }, { language: 'ta-IN', post: '' }]) assert.equal((await post('/api/posts/translate', { post: 'a', ...bad })).status, 400);
 });
 
 test('Prism reads each sentence of a caption and helps to rank the ideas', async () => {
@@ -245,4 +244,11 @@ test('Prism reads each sentence of a caption and helps to rank the ideas', async
 test('uses Bulbul v4 Flash only when asked, and only where it has a voice for the language', () => {
   assert.equal(voiceFor('dry', 'en-IN', '').speaker, 'rahul');
   assert.deepEqual([voiceFor('dry', 'hi-IN', 'v4-flash').model, voiceFor('dry', 'ta-IN', 'v4-flash').model], ['bulbul:v4-flash', undefined]);
+});
+
+test('stops for the day when the models have cost enough', async () => {
+  const { tooDear } = await import('../limits.js');
+  process.env.DAILY_RUPEES = '5';
+  assert.deepEqual([tooDear(0), tooDear(4), tooDear(6)], [false, false, true]);
+  delete process.env.DAILY_RUPEES;
 });

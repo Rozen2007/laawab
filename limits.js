@@ -9,7 +9,7 @@ const DEFAULTS = {
 const NAMES = { calls: 'CALL', pictures: 'PICTURE', films: 'FILM' };
 const limit = (kind, who) => Number(process.env[`${who === 'all' ? 'DAILY' : 'VISITOR'}_${NAMES[kind]}_LIMIT`] || DEFAULTS[kind][who]);
 
-let day = '', salt, counts;
+let day = '', salt, counts, dearDay = '', before = 0;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 /** The internet address a request came from. Behind a host's proxy it is in a header that the proxy sets itself. */
@@ -17,6 +17,12 @@ export function addressOf(req) {
   const given = process.env.VISITOR_HEADER && req.headers[process.env.VISITOR_HEADER.toLowerCase()];
   const address = String(given || req.socket.remoteAddress || '').trim();
   return address.includes(':') && !address.includes('.') ? address.split(':').slice(0, 4).join(':') : address; // one home has many IPv6 addresses
+}
+
+/** Whether the models have cost as much as they may in a day. `paid` is what they cost since the server started, in rupees. */
+export function tooDear(paid) {
+  if (dearDay !== today()) { dearDay = today(); before = paid; }
+  return paid - before >= Number(process.env.DAILY_RUPEES || 150);
 }
 
 /** Counts one use. Says who has reached the limit: "all", "each", or nobody. The address is never stored, only a scrambled form of it, until midnight. */

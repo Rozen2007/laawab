@@ -2,9 +2,11 @@
 import { FACES } from './fonts.js';
 import { readPoster, wordsIn } from './poster.js';
 import { decide, write } from './sarvam.js';
-import { clean } from './writer.js';
+import { clean, isNew, saysNew } from './writer.js';
 
 export const THINKERS = ['glm5.3', 'glm5.3-flash'];
+/** Laying out: side by side, GLM 5.3 Flash set the same ideas as well as GLM 5.3, for a tenth of the price. */
+export const DRAWERS = ['glm5.3-flash', 'glm5.3'];
 export const JUDGES = ['glm5.3-flash', 'gemma4'];
 export const QUICK = { effort: 'low', timeoutMs: 60_000 };
 const ROUNDS = 3; // how often to think again when ideas are too close to earlier ones
@@ -56,7 +58,7 @@ export const MOODS = {
 const PHOTO_CRAFT = 'Their real picture is the hero. The words are few and calm, in one face, sentence case, no more than 170 high.';
 const SCRIPTS = Object.keys(FACES).filter((f) => /^(?:Anek|Mukta|Baloo)/.test(f)); // for words in an Indian script, in any mood
 
-const IDEAS = `You are the creative director and the copywriter of a small studio whose posts people screenshot and send to friends. A builder tells you what they made and what happened. Find what their one social post should be. It is flat and made of type, colour, layout and empty space, never an illustration.
+const IDEAS = `You are the creative director and the copywriter of a small studio whose posts people screenshot and send to friends. A builder tells you what they made and what happened. It may be something that broke, or a step forward: a first user, a part that works at last, a day of small progress. Find what their one social post should be. It is flat and made of type, colour, layout and empty space, never an illustration.
 
 A post works when one idea lands in two seconds. It comes from joining something true in this story to a form that acts it out. Ways that work, each used only when the story asks for it:
 - The type acts: size, repetition, order, a gap, a word in the wrong place or upside down does what the sentence says.
@@ -115,7 +117,7 @@ Answer with exactly one row for each new idea: letter | OK or CLOSE | the reason
 }
 
 /** The editor's order, best first. */
-const rank = (input, ideas) => write(input.photo ? ['glm5.3-flash'] : THINKERS, `You are the hardest editor in a design studio. You get what a builder told us and some ideas for one social post. Judge each as a stranger scrolling on a phone.
+const rank = (input, ideas) => write(input.photo ? ['glm5.3-flash'] : JUDGES, `You are the hardest editor in a design studio. You get what a builder told us and some ideas for one social post. Judge each as a stranger scrolling on a phone.
 - CLEAR: somebody who knows nothing gets it in two seconds from the big words and the form, with the small line's help.
 - SHARP: it made you smile or stop, it could only be this person's, and the layout does something the words alone could not.
 - HONEST about its mood: a quiet idea is not worse than a loud one.
@@ -132,10 +134,10 @@ Answer with one row for each idea, best first: letter | a score from 1 to 10 for
 const CLEAR = ['A stranger would not understand it, or it says nothing', 'It takes explaining', 'It is clear, but anybody could have posted it', 'It is clear, and only this person could have posted it', 'It is clear at once, only this person could have posted it, and the surprise makes you stop'];
 /** Prism's score for each idea, on the editor's scale. Words only: it can't see a screenshot. */
 async function weigh(input, ideas) {
-  const answers = await decide({ what_they_told_us: facts(input) }, Object.fromEntries(ideas.map((i, n) => [LETTERS[n], {
+  const answers = await decide({ what_they_told_us: facts(input) }, Object.fromEntries(ideas.flatMap((i, n) => [[`${LETTERS[n]}_new`, saysNew(`${i.line} ${i.small}`)], [LETTERS[n], {
     type: 'score', instructions: { task: 'Judge this idea for one social post about what the builder told us, as a stranger scrolling on a phone.', big_words: i.line, small_line: i.small, layout: i.form }, criteria: CLEAR,
-  }])));
-  return ideas.map((_, n) => 1 + (answers[LETTERS[n]].score * 8) / (CLEAR.length - 1));
+  }]])));
+  return ideas.map((_, n) => 1 + (answers[LETTERS[n]].score * 8) / (CLEAR.length - 1) - (isNew(answers[`${LETTERS[n]}_new`]) ? 6 : 0)); // an invented fact costs more than a good joke is worth
 }
 /** The editor's order and Prism's scores, half and half. Either one alone is enough. */
 async function order(input, ideas) {
@@ -210,8 +212,8 @@ export async function findIdeas(input, used) {
     const avoid = [...used.slice(-60), ...refused, ...fresh.map((i) => i.kind)];
     const taken = round && avoid.length ? `\n\nAlready used. Do not suggest these or anything that would look like them:\n${avoid.map((k) => `- ${k}`).join('\n')}` : '';
     const photo = hasPhoto ? '\n\nThe builder also added the real screenshot or photo you see. It is proof, and it beats anything you could make up, so FOUR of the six ideas make it the hero: cropped hard to the one part that matters, at least a third of the page, running edge to edge, with a dry line beside it. Leave out other people, their names and their messages. Never alter it, never set again in type what the picture already shows, and never claim what it does not show. Say in FORM exactly which part to crop to. Start KIND with PHOTO for these.' : '';
-    // Two sets of ideas at once: the best of twelve is much better than the best of six.
-    const drafts = (await Promise.allSettled([1, 2].map(() => write(hasPhoto ? ['glm5.3-flash'] : THINKERS, `${IDEAS}\n\n${voiceOf(input)}${photo}${taken}`, facts(input), readIdeas, { ...QUICK, picture: input.photo })))).flatMap((s) => s.value ?? []);
+    // Two sets of ideas at once: the best of twelve is much better than the best of six. One of them from the model that costs a tenth.
+    const drafts = (await Promise.allSettled([THINKERS, ['glm5.3-flash']].map((models) => write(hasPhoto ? ['glm5.3-flash'] : models, `${IDEAS}\n\n${voiceOf(input)}${photo}${taken}`, facts(input), readIdeas, { ...QUICK, picture: input.photo })))).flatMap((s) => s.value ?? []);
     if (!drafts.length) continue;
     const all = await checkFacts(input, drafts).catch(() => drafts);
     if (!all.length) continue;
@@ -273,7 +275,7 @@ const settle = (poster, idea) => ({ ...poster, layers: poster.layers.map((l) => 
 export function design(input, idea) {
   // Only a post built on their picture gets to see it. The others stay pure type.
   const hasPhoto = Boolean(input.photo) && usesPhoto(idea);
-  return write(hasPhoto ? ['glm5.3-flash', 'glm5.3-flash', 'gemma4'] : THINKERS, `You are a senior graphic designer. Lay out one finished social post from the idea you are given. Work out the positions and sizes first, silently, so that everything lines up and nothing collides.
+  return write(hasPhoto ? ['glm5.3-flash', 'glm5.3-flash', 'gemma4'] : DRAWERS, `You are a senior graphic designer. Lay out one finished social post from the idea you are given. Work out the positions and sizes first, silently, so that everything lines up and nothing collides.
 ${brief(idea, hasPhoto)}
 ${hasPhoto ? `
 This post is built on the real picture you see. It must have one "photo" layer, 1080 wide from edge to edge and at least 380 high, drawn before the words. Do not set the picture's own text again as lettering. Find the part that matters in the picture, measure its edges as fractions from 0 to 1 of the width and height, and leave a little room around it so that no line of text in it is cut through. Put the words on the flat paper, not on the photo.\n` : ''}

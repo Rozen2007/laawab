@@ -6,13 +6,13 @@ import { drawSlides, dropStrays, fixSlides, lostWords, writeSlides } from './car
 import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, voiceFor, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
-import { addressOf, use } from './limits.js';
-import { listen, speak, speakLike } from './sarvam.js';
+import { addressOf, tooDear, use } from './limits.js';
+import { cost, listen, speak, speakLike } from './sarvam.js';
 import { agreed, PASSAGES, prove, proven, seconds } from './own-voice.js';
 import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
 import { isOurWav } from './wav.js';
-import { CAPTION_LANGUAGES, hearTone, POST_LANGUAGES, translatePosts, writePosts } from './writer.js';
+import { CAPTION_LANGUAGES, hearTone, POST_LANGUAGES, translatePost, writePosts } from './writer.js';
 
 const MAX_BODY = 1_000_000; // about 31 seconds of speech, or a picture with its code; Saaras takes up to 30 seconds per request
 const MAX_CARD = 600_000;
@@ -24,7 +24,7 @@ class HttpError extends Error {
 }
 
 function spend(req, kind) {
-  const full = use(kind, addressOf(req));
+  const full = tooDear(cost()) ? 'all' : use(kind, addressOf(req));
   if (full === 'each') throw new HttpError(429, 'That is as much as one person can make here in a day. Download what you like now, and come back tomorrow for more.');
   if (full) throw new HttpError(429, 'Laawab has made all it can for today. Please come back tomorrow.');
 }
@@ -243,14 +243,14 @@ const routes = {
     return writePosts({ ...given, picture, story: [given.story, given.answer, given.shown && `(My screenshot shows: ${given.shown})`].filter(Boolean).join('\n'), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
   },
 
-  /** The captions as they stand on the page, in another language. */
+  /** One caption as it stands on the page, in another language. One at a time, because Mayura costs more than writing it did. */
   async 'POST /api/posts/translate'({ req }) {
-    const input = await bodyJson(req), x = text(input.x, 1000), linkedin = text(input.linkedin, 4000);
-    if (!x || !linkedin) throw new HttpError(400, 'There is no caption to translate yet.');
+    const input = await bodyJson(req), post = text(input.post, 4000);
+    if (!post) throw new HttpError(400, 'There is no caption to translate yet.');
     if (!Object.hasOwn(CAPTION_LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     if (input.gender && !['Male', 'Female'].includes(input.gender)) throw new HttpError(400, 'Please pick how the caption speaks.');
     spend(req, 'calls');
-    return translatePosts({ x, linkedin }, input.language, input.gender);
+    return translatePost(post, input.language, input.gender);
   },
 
   async 'POST /api/commits'({ req }) {

@@ -60,7 +60,7 @@ export async function startStub(audio) {
       : req.url === '/voices/clone' ? { audio_b64: audio }
       : req.url === '/text-to-speech' ? { audios: [audio] }
       : req.url === '/translate' ? { translated_text: `[${body.target_language_code}] ${body.input}` }
-      : req.url === '/v2/systemone' ? { answers: Object.fromEntries(Object.entries(body.questions).map(([id, q]) => [id, q.type === 'score' ? { type: 'score', score: /Line 1/.test(JSON.stringify(q)) ? 4 : 1 } : { type: 'noul', noul: /everywhere else/.test(JSON.stringify(q)) ? 0.97 : 0.4 }])) } : { choices: [{ message: { content: words } }] };
+      : req.url === '/v2/systemone' ? { answers: Object.fromEntries(Object.entries(body.questions).map(([id, q]) => [id, q.type === 'score' ? { type: 'score', score: /Line 1/.test(JSON.stringify(q)) ? 4 : 1 } : { type: 'noul', noul: /everywhere else/i.test(JSON.stringify(q)) ? 0.97 : 0.4 }])) } : { choices: [{ message: { content: words } }] };
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(out));
   });

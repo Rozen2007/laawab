@@ -6,13 +6,18 @@ Your build is a series. Laawab writes the next episode.
 
 **Try it: [laawab.onrender.com](https://laawab.onrender.com/)** (if nobody has used it for a while, the first page takes about a minute to wake up)
 
-Laawab turns what happened while you were building into a post that could only be yours. You say what you made and what went wrong. The post takes its shape from that moment, not from a template, so no two look the same.
+Laawab turns what happened while you were building into a post that could only be yours. You say what you are building and what happened. The post takes its shape from that moment, not from a template, so no two look the same.
+
+Use it in two ways:
+
+- **To track your progress.** Tell it each day what moved: a part that works at last, a first user, something you gave up on. Every step becomes a post of its own, and none looks like the one before.
+- **When you find a bug.** Tell it what broke, and the bug becomes the post.
 
 The name is *bawaal*, which means chaos, read backwards. It also sounds like *laajawaab*, which means brilliant.
 
 Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 
-> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions, and so does a short film of it with a voice. New the same day: it writes the way you talk, turns a story with steps into a carousel, translates your captions, and can speak a film in your own voice. The last two have not run with the real models yet.
+> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions, and so does a short film of it with a voice. New the same day: it writes the way you talk, turns a story with steps into a carousel, translates your captions, and can speak a film in your own voice.
 
 ## Built with Sarvam AI
 
@@ -22,15 +27,13 @@ Every model in Laawab runs on Sarvam AI. No other AI provider is used.
 |---|---|---|---|
 | **Saaras v4**, speech to text | You tell your story, answer the question and ask for changes by talking, in your own mix of languages | `sarvam.js`, `listen` | Yes |
 | **Bulbul v3**, text to speech | Speaks the films, in English, Hindi and nine more Indian languages | `sarvam.js`, `speak` | Yes |
-| **Token Factory**: GLM 5.3 | Finds the ideas, lays out the posts, writes the film and its scenes, lays out the slides | `designer.js`, `film.js`, `carousel.js` | Yes |
-| **Token Factory**: GLM 5.3 Flash | Asks the question, reads your screenshot, finds the names in it, checks facts, looks at finished posts and corrects them, hears how you talk, writes and checks the captions | `designer.js`, `writer.js` | Yes |
+| **Token Factory**: GLM 5.3 | Has the best of the ideas, and writes the words of the film and the slides | `designer.js`, `film.js`, `carousel.js` | Yes |
+| **Token Factory**: GLM 5.3 Flash | Has more ideas, lays out the posts, scenes and slides, asks the question, reads your screenshot, finds the names in it, checks facts, looks at finished posts and corrects them, hears how you talk, writes and checks the captions | `designer.js`, `writer.js` | Yes |
 | **Token Factory**: DeepSeek V4.1 Flash, Gemma 4 | Step in when another model does not answer | `writer.js`, `designer.js` | Yes |
-| **Sarvam Prism**, Decisions API | Scores the ideas next to the editor, and flags sentences in a caption that you never said | `designer.js`, `weigh`, `writer.js`, `unsaid` | Not yet |
-| **Mayura**, translation | Turns your captions into ten Indian languages or English | `sarvam.js`, `translate`, `writer.js`, `translatePosts` | Not yet |
-| **Voice cloning**, which Sarvam also offers in Content Studio | Speaks a film in your own voice, after you read out that you agree | `sarvam.js`, `speakLike`, `own-voice.js` | Not yet |
-| **Bulbul v4 Flash**, text to speech | On trial for English and Hindi films. Off unless `BULBUL=v4-flash` is set | `film.js`, `voiceFor` | Not yet |
-
-"Not yet" means that the code is written and tested against a stand-in, and that the real model has not answered it yet.
+| **Sarvam Prism**, Decisions API | Scores the ideas next to the editor, and flags sentences in a caption or a slide that you never said | `designer.js`, `weigh`, `writer.js`, `unsaid` | Yes |
+| **Mayura**, translation | Turns a caption into ten Indian languages or English | `sarvam.js`, `translate`, `writer.js`, `translatePost` | Yes |
+| **Voice cloning**, which Sarvam also offers in Content Studio | Speaks a film in your own voice, after you read out that you agree | `sarvam.js`, `speakLike`, `own-voice.js` | Yes |
+| **Bulbul v4 Flash**, text to speech | On trial for English and Hindi films. Off unless `BULBUL=v4-flash` is set | `film.js`, `voiceFor` | Yes |
 
 ## How you use it
 
@@ -126,7 +129,7 @@ The Sarvam key stays on the server and is never sent to the browser.
 
 There is no template, and no drawn scenes. Each post is one idea made of big type, flat colour and layout, or built around a real screenshot of yours.
 
-1. Say what you built and what went wrong. Add a screenshot if you have one. It asks you one question to find the odd little detail.
+1. Say what you are building and what happened, a bug or a step forward. Add a screenshot if you have one. It asks you one question to find the odd little detail.
 2. It writes twelve ideas. A fact check repairs or drops anything you never said, an editor ranks the rest, and ideas that look like an earlier Laawab post are replaced. Three are left, each in its own mood: loud, quiet, elegant, plain, a sign, a thing from the story, or your picture.
 3. A model lays each one out as a list of flat layers: words, boxes, lines, simple signs, your picture. Your browser draws them. It measures the ink of every letter, so each word fills its box exactly and isn't cut off by accident.
 4. The browser reports what collides or is hard to read, a second model looks at the result, and the post is corrected. It is also compared with earlier posts by how it looks, meaning its mood, paper colour and typeface, so a new idea can't come out as an old poster. If it still isn't good enough it starts over once, and then drops that idea.
@@ -178,13 +181,29 @@ Without a key the page opens, but it can't make posts.
 
 `render.yaml` sets it up on Render's free plan: [deploy it](https://render.com/deploy?repo=https://github.com/Rozen2007/laawab), and paste your Sarvam key when their page asks. The key stays on the server and is never sent to a browser. A free copy sleeps after 15 quiet minutes and takes about a minute to wake, and it then forgets its list of used posts and its counts.
 
-The server stops at a number of posts, films and checks a day, for each visitor and for everyone together. One full visit, with three posts, captions and a film, cost about 6 rupees of Sarvam credits when measured on 26 December 2026. The limits are in `.env.example`.
+The server stops at a number of posts, films and checks a day, for each visitor and for everyone together. It also stops when the models have cost 150 rupees in a day. All limits are in `.env.example`.
+
+## What it costs
+
+Measured on 26 December 2026, in rupees of Sarvam credits without tax, on single runs with different stories, so take them as rough:
+
+| | Before | Now |
+|---|---|---|
+| Three posts | 3.4 | 1.2 to 1.9 |
+| Captions for X and LinkedIn | 0.03 | 0.03 |
+| A film with a voice | 1.8 | about 1 |
+| A carousel | 1.6 | 0.4 to 0.7 |
+| A caption in another language | | about 0.3 |
+
+Most of the money went to GLM 5.3 for layouts. Set side by side on the same ideas, GLM 5.3 Flash laid them out as well for about a tenth of the price, so GLM 5.3 now only writes where the wording matters most. Prism checks facts for about a paisa a time. `DEBUG_COST=1` prints the price of every call.
 
 ## Privacy
 
 Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab itself keeps none of it. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
 
 ## What has been checked
+
+Mayura, Prism, voice cloning and Bulbul v4 Flash were each run with the real API on 26 December 2026. For voice cloning, one of Sarvam's own voices read the consent text. It has not been tried with a person's voice yet. Nobody who speaks Tamil or Telugu has read the translations.
 
 Posts have been made with the real models from five stories, several times each, using the whole page in Chrome. Three posts take about 30 to 90 seconds. Quality varies: many could be posted as they are, some are plain, and sometimes one or two of the three are dropped. A wrong word can still slip in, so read every word before you post. The page fits a phone-sized window, but real phones have not been tested.
 

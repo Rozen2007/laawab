@@ -16,8 +16,24 @@ async function call(path, init, timeoutMs = 30_000) {
   return res.json();
 }
 
+/** Rupees without tax, from docs.sarvam.ai on 26 December 2026: for a million tokens in, out and in again from the cache, or for 1,000 characters. */
+const TOKENS = { 'glm5.3': [126, 390, 20], 'glm5.3-flash': [13.5, 45, 2.5], gemma4: [35, 90, 10], 'deepseekv4.1-flash-1017': [14, 55, 0.25], 'sarvam-prism': [4, 0, 4] };
+const CHARACTERS = { 'bulbul:v3': 3, 'bulbul:v4-flash': 2, 'mayura:v1': 2, clone: 2 };
+let paid = 0;
+/** What the calls have cost since the server started, in rupees. Recordings turned into text are not counted: they cost very little. */
+export const cost = () => paid;
+function pay(model, what, { input = 0, output = 0, cached = 0, text = '' }) {
+  const [i, o, c] = TOKENS[model] ?? [0, 0, 0], rupees = ((input - cached) * i + cached * c + output * o) / 1e6 + (text.length * (CHARACTERS[model] ?? 0)) / 1000;
+  paid += rupees;
+  if (process.env.DEBUG_COST) console.error(`COST ${rupees.toFixed(3)} ${model} in ${input} (${cached} cached) out ${output} ${text.length} | ${what.slice(0, 60).replace(/\s+/g, ' ')}`);
+}
+
 const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const chat = async (body, timeoutMs) => (await call('/v2/chat/completions', json(body), timeoutMs)).choices[0].message.content;
+async function chat(body, timeoutMs) {
+  const out = await call('/v2/chat/completions', json(body), timeoutMs);
+  pay(body.model, body.messages[0].content, { input: out.usage?.prompt_tokens, output: out.usage?.completion_tokens, cached: out.usage?.prompt_tokens_details?.cached_tokens });
+  return out.choices[0].message.content;
+}
 
 const withPicture = (text, jpeg) => [{ type: 'text', text }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${jpeg.toString('base64')}` } }];
 
@@ -34,25 +50,33 @@ export async function listen(wav) {
 /** Bulbul: text to speech. Returns base64 MP3. */
 export async function speak(text, language, voice) {
   const out = await call('/text-to-speech', json({ text, language_code: language, model: 'bulbul:v3', output_audio_codec: 'mp3', ...voice }));
+  pay(voice.model ?? 'bulbul:v3', 'voice', { text });
   return out.audios[0];
 }
 
 /** Mayura: translation, the way people talk. It takes at most 1,000 characters at a time. Verbs that change with the speaker's gender follow `gender`, if the person gave one. */
 export async function translate(text, language, gender) {
   const out = await call('/translate', json({ input: text, model: 'mayura:v1', source_language_code: 'auto', target_language_code: language, mode: 'modern-colloquial', numerals_format: 'international', ...(gender && { speaker_gender: gender }) }));
+  pay('mayura:v1', 'translation', { text });
   if (!out.translated_text?.trim()) throw new Error('Mayura sent back nothing.');
   return out.translated_text.trim();
 }
 
 /** Prism: answers typed questions about `state` with probabilities, and writes nothing. */
-export const decide = async (state, questions) => (await call('/v2/systemone', json({ model: 'sarvam-prism', state, questions }), 15_000)).answers;
+export async function decide(state, questions) {
+  const out = await call('/v2/systemone', json({ model: 'sarvam-prism', state, questions }), 15_000);
+  pay('sarvam-prism', 'decision', { input: out.usage?.input_tokens });
+  return out.answers;
+}
 
 /** Speaks in the voice of a short recording. The recording is sent along and not saved as a voice. Returns base64 MP3. */
 export async function speakLike(wav, text, language) {
   const form = new FormData();
   form.append('ref_audio', new Blob([wav], { type: 'audio/wav' }), 'voice.wav');
   for (const [key, value] of Object.entries({ text, language_code: language, output_audio_codec: 'mp3' })) form.append(key, value);
-  return (await call('/voices/clone', { method: 'POST', body: form }, 60_000)).audio_b64;
+  const out = await call('/voices/clone', { method: 'POST', body: form }, 60_000);
+  pay('clone', 'own voice', { text });
+  return out.audio_b64;
 }
 
 /**

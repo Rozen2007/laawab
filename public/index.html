@@ -17,7 +17,8 @@
     <h1>Your build was a bawaal. Make it laawab.</h1>
     <p class="lead">Your build is a series. Laawab writes the next episode.</p>
     <p id="offline" class="notice" hidden>This copy has no Sarvam connection, so it can’t make posts.</p>
-    <label for="story">What did you build, and what went wrong?</label>
+    <p>Found a bug? Fixed one at last? Or just moved your project a little further today? Tell it here, and post about it.</p>
+    <label for="story">What are you building, and what happened?</label>
     <textarea id="story" rows="4" maxlength="3000" placeholder="I made an app that counts coins by the sound they make. The temple next door rang its bells and it told me I was rich."></textarea>
     <div class="talk"><button id="mic" class="mic" data-state="idle"><span></span>Say it instead</button><p class="status" id="micStatus" role="status">Any Indian language, up to 28 seconds at a time.</p></div>
     <label class="short">What is it called?<input id="name" maxlength="40" autocomplete="off"></label>
@@ -117,14 +118,12 @@
     <div class="pair"><label>Language<select id="otherLanguage"></select></label>
       <label>Speaks as<select id="gender"><option value="">Not said</option><option value="Female">A woman</option><option value="Male">A man</option></select></label></div>
     <p class="status">In languages such as Hindi, “I went” is different for a man and a woman.</p>
-    <button id="translate" class="quiet">Translate both captions</button>
+    <div class="row"><button id="translateX" class="quiet">Translate the one for X</button><button id="translateLinkedin" class="quiet">Translate the one for LinkedIn</button></div>
     <p class="status" id="translateStatus" role="status"></p>
     <div id="translated" hidden>
-      <label>For X<textarea id="x2" rows="5"></textarea></label>
-      <p class="status" id="x2Count"></p>
-      <div class="row"><button id="copyX2" class="quiet">Copy</button><a id="openX2" class="button quiet" target="_blank" rel="noopener">Open X with this text</a></div>
-      <label>For LinkedIn<textarea id="linkedin2" rows="10"></textarea></label>
-      <div class="row"><button id="copyLinkedin2" class="quiet">Copy</button></div>
+      <label><span id="translatedFor"></span><textarea id="other" rows="8"></textarea></label>
+      <p class="status" id="otherCount"></p>
+      <div class="row"><button id="copyOther" class="quiet">Copy</button></div>
       <p class="status" id="copy2Status" role="status"></p>
     </div>
       </div>
