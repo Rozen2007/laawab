@@ -1,8 +1,8 @@
 # Laawab
 
-*Bawaal, backwards. Your build was a bawaal. Make it laawab.*
+**Your build was a bawaal. Make it laawab.**
 
-**No two products are the same. Why do their posts look the same?**
+Your build is a series. Laawab writes the next episode.
 
 Laawab turns what happened while you were building into a post that could only be yours. You say what you made and what went wrong. The post takes its shape from that moment, not from a template.
 
