@@ -12,7 +12,7 @@ export async function loadFonts(fonts) {
   }));
 }
 
-const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+export const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 const ruler = canvas(10, 10).getContext('2d');
 const tight = (size) => (size > 90 ? -0.03 : size > 56 ? -0.015 : 0) * size;
 const latin = (text) => !/[^\u0000-\u024f\u2000-\u22ff]/.test(text); // joined scripts break when letters are pushed together
@@ -30,7 +30,7 @@ function ink(cut, size, text) {
 }
 
 /** One word or short line, sized until its ink fills the box it was given. */
-function fitWord(l) {
+export function fitWord(l) {
   const box = { ...l };
   if (!l.bleed && !l.turn) { // a word that is meant to be read whole stays on the page
     box.x = Math.max(EDGE, l.x); box.w = Math.min(l.x + l.w, W - EDGE) - box.x;
@@ -43,7 +43,7 @@ function fitWord(l) {
   const w = iw * sx, h = ih * sy;
   const x = box.x + (l.align === 'right' ? box.w - w : l.align === 'center' ? (box.w - w) / 2 : 0);
   const y = box.y + (l.sit === 'bottom' ? box.h - h : l.sit === 'middle' ? (box.h - h) / 2 : 0);
-  return { x, y, w, h, size: 200 * sy, put: (g) => { g.save(); g.translate(x - i.left * sx, y - i.top * sy); g.scale(sx, sy); setType(g, l.cut, 200, l.text); g.fillText(l.text, 0, 0); g.restore(); } };
+  return { x, y, w, h, size: 200 * sy, put: (g, part = 1) => { g.save(); g.translate(x - i.left * sx, y - i.top * sy); g.scale(sx, sy); setType(g, l.cut, 200, l.text); const all = [...l.text]; g.fillText(part < 1 ? all.slice(0, Math.ceil(all.length * part)).join('') : l.text, 0, 0); g.restore(); } };
 }
 
 function wrap(cut, size, text, width) {
@@ -60,7 +60,7 @@ function wrap(cut, size, text, width) {
   return rows;
 }
 /** A few lines at a chosen size. It gets smaller only if it would leave the page or its column. */
-function fitText(l) {
+export function fitText(l) {
   const x = l.turn ? l.x : Math.max(EDGE, Math.min(l.x, W - EDGE - 120)), w = l.turn ? l.w : Math.min(l.w, W - EDGE - x);
   let size = l.size, rows, wide, h;
   for (;;) {
@@ -75,13 +75,14 @@ function fitText(l) {
   for (let narrow = w * 0.97; narrow > w * 0.5 && !l.text.includes('\n'); narrow *= 0.97) { const next = wrap(l.cut, size, l.text, narrow); if (next.length > rows.length) break; rows = next; }
   setType(ruler, l.cut, size, l.text); wide = Math.max(...rows.map((r) => ruler.measureText(r).width));
   const start = x + (l.align === 'right' ? w - wide : l.align === 'center' ? (w - wide) / 2 : 0);
-  return { x: start, y, w: wide, h, size, tooWide: wide > w + 1, put: (g) => {
+  return { x: start, y, w: wide, h, size, tooWide: wide > w + 1, put: (g, part = 1) => { // part: how much of it is there yet, whole words at a time
     setType(g, l.cut, size, l.text);
-    rows.forEach((row, i) => { const rw = g.measureText(row).width; g.fillText(row, x + (l.align === 'right' ? w - rw : l.align === 'center' ? (w - rw) / 2 : 0), y + size * l.leading * i + size * (l.leading / 2 + 0.34)); });
+    let left = Math.ceil(rows.join(' ').split(' ').length * part);
+    rows.forEach((row, i) => { const rw = g.measureText(row).width, words = row.split(' '), now = words.slice(0, Math.max(0, left)).join(' '); left -= words.length; g.fillText(now, x + (l.align === 'right' ? w - rw : l.align === 'center' ? (w - rw) / 2 : 0), y + size * l.leading * i + size * (l.leading / 2 + 0.34)); });
   } };
 }
 
-function other(g, l, photo) {
+export function other(g, l, photo) {
   const { x, y, w, h } = l;
   g.fillStyle = g.strokeStyle = l.color; g.lineWidth = l.line || 1; g.lineJoin = g.lineCap = 'round';
   if (l.type === 'box') { g.beginPath(); g.roundRect(x, y, w, h, Math.min(l.round, w / 2, h / 2)); l.line ? g.stroke() : g.fill(); }
@@ -161,8 +162,15 @@ function subject(photo, crop) {
 }
 
 /** Shows the chosen part of a picture as large as its frame allows. It is only ever cropped and enlarged, never stretched or changed. */
+const subjects = new WeakMap(); // finding the subject is slow, and a film draws the same crop many times
+function subjectOf(photo, crop) {
+  if (!subjects.has(photo)) subjects.set(photo, new Map());
+  const known = subjects.get(photo), key = crop.join();
+  if (!known.has(key)) known.set(key, subject(photo, crop));
+  return known.get(key);
+}
 function placePhoto(g, l, photo) {
-  const { x, y, w, h } = l, found = subject(photo, l.crop);
+  const { x, y, w, h } = l, found = subjectOf(photo, l.crop);
   g.save(); g.beginPath(); g.roundRect(x, y, w, h, l.round); g.clip(); g.imageSmoothingQuality = 'high';
   if (found) {
     const edge = Math.min(56, w * 0.08), scale = Math.min((w - edge * 2) / found.w, (h - edge * 2) / found.h, 1080 / 260), [sx, sy, sw, sh] = found.crop;

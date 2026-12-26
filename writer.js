@@ -1,11 +1,6 @@
 // Writes the captions that go with a post, and checks them against what the builder said.
 import { write } from './sarvam.js';
 
-export const LANGUAGES = {
-  'hi-IN': 'Hindi mixed with everyday English', 'en-IN': 'English as Indians speak it (whole sentences in English, with at most a stray "beta" or "yaar")', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati',
-  'kn-IN': 'Kannada', 'ml-IN': 'Malayalam', 'mr-IN': 'Marathi', 'od-IN': 'Odia', 'pa-IN': 'Punjabi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu',
-};
-
 const CHECKERS = ['glm5.3-flash', 'gemma4'];
 const WRITERS = ['glm5.3-flash', 'deepseekv4.1-flash-1017', 'gemma4'];
 

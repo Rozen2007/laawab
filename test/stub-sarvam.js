@@ -14,9 +14,13 @@ export const poster = `Here you go:
 \`\`\``;
 const idea = (n, kind) => `**LINE:** Line ${n}\nSMALL: I looked for one bracket all night.\nFORM: Form ${n}\nLOOK: Blue\nMOMENT: You heard it.\nKIND: ${kind}`;
 const LETTERS = [...'ABCDEFGHIJKL'];
+const LINES = 'English | spoken | SCREEN\nI looked for a bug all night. | मैं रात भर bug ढूँढता रहा। | BUG\nIt was a bracket. | एक bracket था। | a bracket\nOne. | बस एक। | the post';
 // What the design prompts get back, by a phrase in each prompt.
 const answers = [
   ['thin red outlines', '2, 5, 5, 99'],
+  ['You write very short films', LINES],
+  ['You are the script editor of a very short film', LINES],
+  ['You are the motion designer', '{"scenes": [{"paper": "#ffffff", "layers": [{"type": "word", "text": "bug", "on": "bug", "enter": "explode"}, {"type": "video"}]}, {"paper": "red", "layers": [{"type": "word", "text": "99 bugs", "enter": "slam"}]}]}'],
   ['Ask the one question', '"Who else was awake when the bracket broke?"'],
   ['Already used. Do not suggest', [idea(4, 'a kite caught on a tower'), idea(5, 'a river of buttons'), idea(6, 'a dog asleep on cables')].join('\n\n')],
   ['You are the creative director', [idea(1, 'a tin full of bells'), idea(2, 'one huge tree'), idea(3, 'a washing line of numbers')].join('\n\n')],

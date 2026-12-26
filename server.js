@@ -2,9 +2,10 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { askOne, design, findIdeas, inventedNumbers, looksLike, lookOf, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
+import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
-import { listen } from './sarvam.js';
+import { listen, speak } from './sarvam.js';
 import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
 import { isOurWav } from './wav.js';
@@ -14,7 +15,7 @@ const MAX_BODY = 1_000_000; // about 31 seconds of speech, or a picture with its
 const MAX_CARD = 600_000;
 const PUBLIC = path.join(import.meta.dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const spent = { day: '', calls: 0, pictures: 0 };
+const spent = { day: '', calls: 0, pictures: 0, films: 0 };
 
 const callLimit = () => Number(process.env.DAILY_CALL_LIMIT || 600);
 const pictureLimit = () => Number(process.env.DAILY_PICTURE_LIMIT || 300);
@@ -25,7 +26,7 @@ class HttpError extends Error {
 
 function spend(kind, limit) {
   const today = new Date().toISOString().slice(0, 10);
-  if (spent.day !== today) Object.assign(spent, { day: today, calls: 0, pictures: 0 });
+  if (spent.day !== today) Object.assign(spent, { day: today, calls: 0, pictures: 0, films: 0 });
   if (spent[kind] >= limit) throw new HttpError(429, 'Laawab has made all it can for today. Please come back tomorrow.');
   spent[kind]++;
 }
@@ -86,8 +87,14 @@ async function finished(poster, given, idea) {
   return { poster, fonts, faults: [...inventedNumbers(poster, given), ...(idea ? looksLike(poster, idea, store.usedPictures()) : []), ...missing.map((f) => `The face ${f} did not load: use another`)] };
 }
 
+function linesOf(given) {
+  const lines = (Array.isArray(given) ? given : []).slice(0, 6).map((l) => ({ english: text(l?.english, 200), say: text(l?.say, 240), screen: text(l?.screen, 300) })).filter((l) => l.say);
+  if (lines.length < 2) throw new HttpError(400, 'The film needs at least two lines.');
+  return lines;
+}
+
 const routes = {
-  'GET /api/hello': async () => ({ live: Boolean(process.env.SARVAM_API_KEY) }),
+  'GET /api/hello': async () => ({ live: Boolean(process.env.SARVAM_API_KEY), languages: LANGUAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
 
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);
@@ -149,6 +156,37 @@ const routes = {
     spend('calls', callLimit());
     await store.usePicture(idea.kind.replace(/[\s[\]]+/g, ' ').slice(0, 110) + look);
     return {};
+  },
+
+  /** The words of a film: what is said, and what is seen while it is said. */
+  async 'POST /api/film/lines'({ req }) {
+    const input = await bodyJson(req), given = material(input);
+    if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
+    spend('films', Number(process.env.DAILY_FILM_LIMIT || 100));
+    return { lines: await writeLines(given, ideaOf(input.idea), input.language) };
+  },
+
+  /** The scenes of a film. Given earlier scenes, a picture of them and their faults, it corrects them. */
+  async 'POST /api/film/scenes'({ req }) {
+    const input = await bodyJson(req), given = material(input), lines = linesOf(input.lines), poster = posterOf(input.poster), hasPhoto = Boolean(input.hasPhoto);
+    spend('pictures', pictureLimit());
+    let scenes;
+    if (input.scenes) {
+      let old;
+      try { old = input.scenes.slice(0, lines.length - 1).map((s) => cleanScene(s, hasPhoto)); } catch { throw new HttpError(400, 'Could not read those scenes.'); }
+      scenes = await fixScenes(lines, poster, { scenes: old, picture: jpeg(input.picture), faults: (Array.isArray(input.faults) ? input.faults : []).slice(0, 16).map((f) => text(f, 260)), hasPhoto });
+    } else scenes = await drawScenes(given, lines, poster, hasPhoto);
+    const all = [...scenes, lastScene(poster)], { fonts, missing } = await fontsFor(all.flatMap(lettering));
+    return { scenes: all, fonts, faults: [...scenes.flatMap((s, i) => inventedNumbers(s, given, { layers: scenes.flatMap((o) => o.layers) }).map((f) => `Scene ${i + 1}: ${f}`)), ...missing.map((f) => `The face ${f} did not load: use another`)] };
+  },
+
+  /** The voice of a film, one clip for each line. */
+  async 'POST /api/film/voice'({ req }) {
+    const input = await bodyJson(req), lines = linesOf(input.lines);
+    if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
+    if (!Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
+    spend('films', Number(process.env.DAILY_FILM_LIMIT || 100));
+    return { audio: await Promise.all(lines.map(({ say }) => speak(say, input.language, NARRATORS[input.voice].voice))) };
   },
 
   async 'POST /api/posts'({ req }) {

@@ -10,6 +10,7 @@ process.env.SARVAM_API_KEY = 'test';
 const { server } = await import('../server.js');
 const store = await import('../store.js');
 const { hue, inventedNumbers, lookOf, looksLike, readIdeas } = await import('../designer.js');
+const { cleanScene, lastScene, readLines, readScenes } = await import('../film.js');
 const { cleanPoster, readPoster } = await import('../poster.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
@@ -70,6 +71,9 @@ test('notices numbers that nobody mentioned', () => {
   assert.deepEqual(inventedNumbers(made, { name: '', story: 'It went round six times at 3 am', commits: [], answer: '' }), ['The number 108 was never told to us: remove it']);
   const coins = cleanPoster({ layers: [{ type: 'word', text: 'Nine coins' }, { type: 'text', text: 'at three, one bell' }] });
   assert.deepEqual(inventedNumbers(coins, { name: '', story: 'A bell rang at 3 am', commits: [], answer: '' }), ['The number nine was never told to us: remove it']);
+  const count = (text) => inventedNumbers(cleanPoster({ layers: [{ type: 'text', text }] }), { name: '', story: 'I had five ideas', commits: [], answer: '' });
+  assert.deepEqual(count('1 2 3 4 5'), []); // counting up to a number they gave
+  assert.equal(count('1 2 3 4 5 6').length, 1); assert.equal(count('4 loads').length, 1);
   assert.throws(() => readIdeas('no ideas today'));
 });
 
@@ -119,6 +123,25 @@ test('shows the model their screenshot, and insists that a post built on it has 
   assert.ok(Array.isArray(seen.findLast((s) => s.body?.messages?.[0].content.includes('senior graphic designer')).body.messages[1].content)); // words and a picture
   assert.ok(!(await (await post('/api/design', { ...mine, idea: { ...idea, kind: 'type only' } })).json()).poster.layers.some((l) => l.type === 'photo'));
   assert.equal((await post('/api/ideas', { ...story, photo: 'AAAA' })).status, 400);
+});
+
+test('writes, lays out, corrects and voices a film that ends on the post', async () => {
+  const made = await (await post('/api/design', { ...story, answer: '', idea: { line: 'One bracket', form: 'One word', kind: 'one word' } })).json();
+  const idea = { line: 'One bracket', form: 'One word', kind: 'one word' };
+  const { lines } = await (await post('/api/film/lines', { ...story, idea, language: 'hi-IN' })).json();
+  assert.deepEqual(lines.map((l) => l.english), ['I looked for a bug all night.', 'It was a bracket.', 'One.']);
+  const base = { ...story, lines, poster: made.poster };
+  const film = await (await post('/api/film/scenes', base)).json();
+  assert.equal(film.scenes.length, 3); assert.deepEqual(film.scenes.at(-1), lastScene(made.poster));
+  assert.deepEqual([film.scenes[0].layers.length, film.scenes[0].layers[0].enter, film.scenes[0].layers[0].on], [1, 'cut', 'bug']); // no unknown layers or moves
+  assert.ok(film.faults.some((f) => f.startsWith('Scene 2: The number 99')));
+  assert.equal((await (await post('/api/film/scenes', { ...base, scenes: film.scenes.slice(0, -1), faults: film.faults, picture: card })).json()).scenes.length, 3);
+  assert.equal((await post('/api/film/scenes', { ...base, scenes: ['nope'], picture: card })).status, 400);
+  const before = seen.length, { audio } = await (await post('/api/film/voice', { lines, language: 'hi-IN', voice: 'dry' })).json();
+  assert.deepEqual(audio, ['bXAz', 'bXAz', 'bXAz']);
+  assert.deepEqual(seen.slice(before).map((s) => [s.body.text, s.body.language_code, s.body.speaker])[1], ['एक bracket था।', 'hi-IN', 'rahul']);
+  assert.equal((await post('/api/film/voice', { lines, language: 'hi-IN', voice: 'toString' })).status, 400);
+  assert.throws(() => readLines('a | b | c')); assert.throws(() => readScenes('{"scenes": []}', 1)); assert.throws(() => cleanScene({ layers: [] }));
 });
 
 test('stops at the daily limit and never serves files outside public', async () => {

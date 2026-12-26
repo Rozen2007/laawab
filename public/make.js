@@ -1,5 +1,6 @@
 // One post and its captions, from one person's own story.
 import { covered, cutOff, numbered, pieces, whole } from './cover.js';
+import { board, Film, mend } from './film.js';
 import { loadFonts, render, resize } from './paint.js';
 import { api, commitsPicked, listenTo, press, readCommits, save, say } from './story.js';
 
@@ -65,6 +66,7 @@ async function make(story, idea, tell) {
 async function pick(idea, made, card) {
   document.querySelectorAll('.idea').forEach((c) => c.setAttribute('aria-pressed', c === card));
   chosen = { idea, ...made }; before = [];
+  $('filmBox').hidden = true; film?.stop(); reel = null;
   put(); open('result');
   api('chosen', { idea, poster: made.poster }).catch(() => {}); // only makes the next person's ideas more different
   await draft().catch((err) => say('draftStatus', err.message, true));
@@ -177,6 +179,63 @@ press('download', 'changeStatus', async () => {
   save(file, 'laawab.png'); say('changeStatus', 'Saved.');
 });
 
+// The film of the post they picked.
+let film = null, reel = null; // the player, and what it plays: { of, lines, audio, scenes, fonts, language }
+const VOICES = () => ({ language: $('filmLanguage').value, voice: $('filmVoice').value });
+async function shoot() {
+  const from = chosen, story = material(), { language, voice } = VOICES(), hasPhoto = Boolean(photo) && from.poster.layers.some((l) => l.type === 'photo');
+  $('filmBox').hidden = true; film?.stop();
+  say('filmStatus', 'Writing what is said');
+  const { lines } = await api('film/lines', { ...story, idea: from.idea, language });
+  say('filmStatus', 'Recording the voice and laying out the scenes');
+  const base = { ...story, lines, poster: from.poster, hasPhoto };
+  const [first, { audio }] = await Promise.all([api('film/scenes', { ...base, ...(hasPhoto && withPhoto()) }), api('film/voice', { lines, language, voice })]);
+  await loadFonts(first.fonts);
+  const seen = (made) => { const { canvas, faults } = board(made.scenes, photo?.full); return { ...made, canvas, faults: [...made.faults, ...faults] }; };
+  let best = seen(first);
+  for (let i = 0; i < FIXES && (!i || best.faults.length); i++) {
+    say('filmStatus', 'Watching it and fixing what’s off');
+    try {
+      const next = await api('film/scenes', { ...base, scenes: best.scenes.slice(0, -1), faults: best.faults, picture: jpeg(best.canvas) });
+      await loadFonts(next.fonts);
+      const now = seen(next);
+      if (now.faults.length <= best.faults.length) best = now;
+    } catch { break; } // the film we have is still a film
+  }
+  if (chosen !== from) return; // they picked or changed the post meanwhile
+  reel = { lines, audio, scenes: mend(best.scenes), fonts: best.fonts, photo: photo?.full, language };
+  film ??= new Film($('film'));
+  await film.load(reel);
+  $('spoken').value = lines.map((l) => l.say).join('\n');
+  $('filmBox').hidden = false; say('filmStatus', 'Watch it once before you post. Every word was written by AI.'); say('saveStatus', '');
+  $('film').scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+press('shoot', 'filmStatus', shoot);
+$('playFilm').onclick = $('film').onclick = async () => {
+  if (film.halt) return film.stop();
+  $('playFilm').textContent = 'Stop';
+  try { await film.play(); } finally { $('playFilm').textContent = 'Play'; }
+};
+press('saveFilm', 'saveStatus', async () => {
+  say('saveStatus', 'Saving. It plays through once, so keep this tab in front.');
+  $('playFilm').disabled = true;
+  try {
+    const video = await film.play({ film: true });
+    if (!video) return say('saveStatus', 'Stopped before the end. Try again.', true);
+    save(video, `laawab.${video.type.includes('mp4') ? 'mp4' : 'webm'}`);
+    say('saveStatus', video.postable ? 'Saved. Attach the file to your post.' : 'Saved, but X may not accept this browser’s format. Try Chrome or Safari on a Mac or phone.');
+  } finally { $('playFilm').disabled = false; }
+});
+press('revoice', 'spokenStatus', async () => {
+  const now = $('spoken').value.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (now.length !== reel.lines.length) throw new Error(`The film has ${reel.lines.length} scenes, so it needs ${reel.lines.length} lines.`);
+  say('spokenStatus', 'Recording it');
+  const was = reel, lines = was.lines.map((l, i) => ({ ...l, say: now[i], ...(was.language === 'en-IN' && { english: now[i] }) })); film.stop();
+  const { audio } = await api('film/voice', { lines, language: was.language, voice: $('filmVoice').value });
+  if (reel !== was) return;
+  reel = { ...was, lines, audio }; await film.load(reel); say('spokenStatus', 'Done. Press play.');
+});
+
 async function draft() {
   say('draftStatus', 'Writing your caption');
   const posts = await api('posts', { ...material(), picture: `${chosen.idea.line}. ${chosen.idea.small} ${chosen.idea.form}`.slice(0, 600), postLanguage: $('postLanguage').value, samples: $('samples').value });
@@ -195,4 +254,5 @@ listenTo('mic', 'micStatus', 'story'); listenTo('mic2', 'mic2Status', 'answer');
 readCommits();
 const hello = await api('hello').catch(() => null);
 $('offline').hidden = Boolean(hello?.live);
+for (const [id, list] of [['filmLanguage', hello?.languages], ['filmVoice', hello?.narrators]]) for (const [value, name] of Object.entries(list ?? {})) $(id).add(new Option(name, value));
 for (const id of ['next', 'mic', 'fetch']) $(id).disabled = !hello?.live;

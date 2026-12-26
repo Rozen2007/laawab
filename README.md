@@ -10,7 +10,7 @@ The name is *bawaal*, which means chaos, read backwards. *Laawab* means brillian
 
 Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 
-> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions. Videos with voices are being built now, and carousels are planned. Below, yellow boxes work today and dashed boxes are planned.
+> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions, and so does a short film of it with a voice. Carousels are planned. Below, yellow boxes work today and dashed boxes are planned.
 
 ## How you use it
 
@@ -33,11 +33,11 @@ flowchart TD
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
     classDef next fill:#ffffff,stroke:#b3172b,color:#2a0a10,stroke-dasharray:6 4
-    class A,B,C,D,E,F,G,J,K,L now
-    class H,I next
+    class A,B,C,D,E,F,G,H,J,K,L now
+    class I next
 ```
 
-Dashed is planned, in this order: video with voices, carousel, then a series of posts if there is time.
+Dashed is planned: a carousel, then a series of posts if there is time.
 
 ## How it is built
 
@@ -46,6 +46,7 @@ flowchart LR
     subgraph browser["Your browser"]
         UI["Post page: story, ideas, changes, captions<br/>make.js, story.js"]
         COVER["Covers names and faces in a screenshot<br/>cover.js"]
+        FILM["Plays the film in time with the voice,<br/>and saves it as a video<br/>film.js, camera.js"]
         MIC["Microphone to WAV<br/>recorder.js"]
         FRAME["Draws the post, fits every word to its box,<br/>measures what is hard to read<br/>paint.js"]
     end
@@ -55,11 +56,13 @@ flowchart LR
         SARV["Sarvam calls<br/>sarvam.js"]
         GH["Commit reader<br/>github.js"]
         DESIGN["Question, ideas, fact check, similarity check,<br/>layout and review<br/>designer.js"]
+        SCRIPT["What is said and what is seen,<br/>scene by scene<br/>film.js"]
         POSTER["What a post may contain<br/>poster.js"]
     end
     subgraph sarvam["Sarvam AI"]
         STT["Saaras v4<br/>speech to text"]
         LLM["Token Factory<br/>GLM 5.3, GLM 5.3 Flash,<br/>DeepSeek V4.1 Flash, Gemma 4"]
+        TTS["Bulbul v3<br/>text to speech"]
     end
     PAST[("Disk<br/>one line per kind of post used<br/>store.js")]
     FONTS["Google Fonts<br/>fonts.js"]
@@ -68,6 +71,7 @@ flowchart LR
     MIC --> UI
     UI --> API
     UI --> COVER
+    UI --> FILM --> FRAME
     UI --> FRAME
     API --> WRITER --> SARV
     API --> SARV
@@ -76,11 +80,14 @@ flowchart LR
     SARV --> LLM
     API --> DESIGN --> SARV
     DESIGN --> POSTER
+    API --> SCRIPT --> SARV
+    SCRIPT --> POSTER
+    SARV --> TTS
     API --> PAST
     API --> FONTS
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
-    class UI,COVER,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
+    class UI,COVER,FILM,SCRIPT,TTS,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
 ```
 
 The Sarvam key stays on the server and is never sent to the browser.
@@ -101,12 +108,25 @@ A post is data, never code. `poster.js` lets in only numbers, colours, words, si
 
 Names and profile pictures in a screenshot are covered before anything is made from it. Your browser finds the separate pieces, a model says which of them are people, and your browser paints over those. Tap a bar to uncover it, such as your own name, or drag to cover more. It can miss one, so look before you go on.
 
+## The film
+
+![Moments from four films](docs/films.jpg)
+
+Press "Make the film" and your post gets a story: a voice tells what happened in a few lines, the words on screen act it out, and the last frame is the post itself. About 10 to 25 seconds, in English, Hindi or nine other Indian languages.
+
+1. A model writes the lines, and a second one takes out what you never said.
+2. A model lays out one flat scene for each line, with the post's own typefaces and colours. Only lettering: words are counted, struck out, stretched, shoved off the page. A word can carry over from one scene to the next, and into the post.
+3. Bulbul speaks the lines. Each word on screen lands when it is said, going by its place in the English sentence, so other languages can be slightly off.
+4. The browser measures the scenes, a model that can see corrects them, and code clears up what is still unreadable.
+5. Change what is said, record it again, and save the video.
+
 ## Sarvam models
 
 | Model | What it does here | Code |
 |---|---|---|
 | Saaras v4 | Turns the spoken story into text | `sarvam.js`, `listen` |
-| GLM 5.3 (Token Factory) | Finds the ideas and lays out the posts | `designer.js`, `findIdeas`, `design` |
+| Bulbul v3 | Speaks the film | `sarvam.js`, `speak` |
+| GLM 5.3 (Token Factory) | Finds the ideas and lays out the posts, writes the film and its scenes | `designer.js`, `findIdeas`, `design`, `film.js` |
 | GLM 5.3 Flash (Token Factory) | Asks the question, reads your screenshot, finds the names in it, checks facts, spots ideas that are too alike, looks at finished posts and corrects them | `designer.js`, `askOne`, `nameMarks`, `checkFacts`, `review`, `redesign` |
 | GLM 5.3 Flash (Token Factory), with DeepSeek V4.1 Flash and Gemma 4 as understudies | Writes the captions and checks them against your story | `writer.js`, `writePosts` |
 | Gemma 4 (Token Factory) | Steps in for the design and checking models when they don't answer | `designer.js` |
@@ -130,5 +150,7 @@ Your story, recordings, commits, screenshots and sample posts go to Sarvam's mod
 ## What has been checked
 
 Posts have been made with the real models from five stories, several times each, using the whole page in Chrome. Three posts take about 30 to 90 seconds. Quality varies: many could be posted as they are, some are plain, and sometimes one or two of the three are dropped. A wrong word can still slip in, so read every word before you post. The page fits a phone-sized window, but real phones have not been tested.
+
+Films have been made with the real models from five stories. They take about 20 to 45 seconds to make. Saving gives an MP4, but whether X accepts it depends on the browser: the test Chrome wrote a format X may refuse, and the page says so when that happens. Nobody has checked yet how natural the languages other than English sound.
 
 Speech to text and the captions have been run against the real Sarvam API. The automatic tests use a stand-in for Sarvam. Still to check: real GitHub repos and real phones.
