@@ -4,9 +4,10 @@ import path from 'node:path';
 import { askOne, design, findIdeas, inventedNumbers, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
 import { drawSlides, dropStrays, fixSlides, lostWords, writeSlides } from './carousel.js';
 import { dub, DUB_LANGUAGES, forDub, LONGEST } from './dub.js';
-import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, voiceFor, writeLines } from './film.js';
+import { cleanScene, drawScenes, fixScenes, lastScene, NARRATORS, voiceFor, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
+import { LABELS, LANGUAGES } from './languages.js';
 import { addressOf, tooDear, use } from './limits.js';
 import { looksLike, lookOf } from './looks.js';
 import { cost, dubbed, listen, speak, speakLike } from './sarvam.js';
@@ -15,7 +16,7 @@ import { cleanPoster, lettering } from './poster.js';
 import { MOST as RECAP, writeRecap } from './recap.js';
 import * as store from './store.js';
 import { isOurWav, mp3Seconds, seconds } from './sound.js';
-import { CAPTION_LANGUAGES, hearTone, POST_LANGUAGES, translatePost, writePosts } from './writer.js';
+import { hearTone, POST_LANGUAGES, translatePost, writePosts } from './writer.js';
 
 const MAX_BODY = 1_000_000; // about 31 seconds of speech, or a picture with its code; Saaras takes up to 30 seconds per request
 const MAX_CARD = 600_000;
@@ -69,13 +70,13 @@ function material(input) {
   const commits = (Array.isArray(input.commits) ? input.commits : []).slice(0, 30).map((c) => ({ at: text(c?.at, 40), text: text(c?.text, 140) })).filter((c) => c.text);
   const before = (Array.isArray(input.earlier) ? input.earlier : []).slice(-4).map((e) => ({ when: text(e?.when, 30), told_us: text(e?.told_us, 700), post_said: text(e?.post_said, 120) })).filter((e) => e.told_us);
   if (story.length < 30 && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What happened, and what came next?');
-  return { name: text(input.name, 40), answer: text(input.answer, 1000), ...(before.length && { earlier: before }), shown: text(input.shown, 900), tone: text(input.tone, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
+  return { name: text(input.name, 40), ...(Object.hasOwn(LANGUAGES, input.mix) && { mix: input.mix }), answer: text(input.answer, 1000), ...(before.length && { earlier: before }), shown: text(input.shown, 900), tone: text(input.tone, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
 }
 
 function ideaOf(given) {
   const idea = Object.fromEntries(['line', 'small', 'form', 'look', 'moment', 'kind'].map((k) => [k, text(given?.[k], 900)]));
   idea.mood = Object.hasOwn(MOODS, given?.mood) ? given.mood : 'loud';
-  idea.faces = (Array.isArray(given?.faces) ? given.faces : []).filter((f) => typeof f === 'string' && Object.hasOwn(FACES, f)).slice(0, 4);
+  idea.faces = (Array.isArray(given?.faces) ? given.faces : []).filter((f) => typeof f === 'string' && Object.hasOwn(FACES, f)).slice(0, 6);
   if (!idea.line || !idea.form || !idea.kind) throw new HttpError(400, 'Please pick an idea first.');
   return idea;
 }
@@ -98,7 +99,7 @@ function linesOf(given, most = 6) {
 
 const routes = {
   'GET /api/hello': async ({ req }) => ({ live: Boolean(process.env.SARVAM_API_KEY), counted: Boolean(process.env.VISITOR_HEADER && req.headers[process.env.VISITOR_HEADER.toLowerCase()]), // whether each visitor has their own limit
-    languages: LANGUAGES, captionLanguages: CAPTION_LANGUAGES, dubLanguages: DUB_LANGUAGES, passages: PASSAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
+    languages: LABELS, dubLanguages: DUB_LANGUAGES, passages: PASSAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
 
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);
@@ -185,7 +186,7 @@ const routes = {
     if (input.scenes) {
       let old;
       try { old = input.scenes.slice(0, lines.length - 1).map((s) => cleanScene(s, hasPhoto)); } catch { throw new HttpError(400, 'Could not read those scenes.'); }
-      scenes = await fixScenes(lines, poster, { scenes: old, picture: jpeg(input.picture), faults: (Array.isArray(input.faults) ? input.faults : []).slice(0, 16).map((f) => text(f, 260)), hasPhoto });
+      scenes = await fixScenes(lines, poster, { scenes: old, picture: jpeg(input.picture), faults: (Array.isArray(input.faults) ? input.faults : []).slice(0, 16).map((f) => text(f, 260)), hasPhoto, mix: given.mix });
     } else scenes = await drawScenes(given, lines, poster, hasPhoto);
     const all = [...scenes, lastScene(poster)], { fonts, missing } = await fontsFor(all.flatMap(lettering));
     return { scenes: all, fonts, faults: [...scenes.flatMap((s, i) => inventedNumbers(s, given, { layers: scenes.flatMap((o) => o.layers) }).map((f) => `Scene ${i + 1}: ${f}`)), ...missing.map((f) => `The face ${f} did not load: use another`)] };
@@ -266,7 +267,7 @@ const routes = {
     if (input.deck) {
       const old = (Array.isArray(input.deck) ? input.deck : []).slice(0, words.length).map(posterOf);
       if (old.length < words.length) throw new HttpError(400, 'Some slides are missing.');
-      deck = await fixSlides(words, poster, { deck: old, picture: jpeg(input.picture), faults: (Array.isArray(input.faults) ? input.faults : []).slice(0, 16).map((f) => text(f, 260)), wish, hasPhoto });
+      deck = await fixSlides(words, poster, { deck: old, picture: jpeg(input.picture), faults: (Array.isArray(input.faults) ? input.faults : []).slice(0, 16).map((f) => text(f, 260)), wish, hasPhoto, mix: given.mix });
     } else deck = await drawSlides(given, words, poster, hasPhoto);
     if (!wish && !input.changed) deck = dropStrays(deck, words, given.name);
     const { fonts, missing } = await fontsFor([poster, ...deck].flatMap(lettering)), told = wish ? { ...given, answer: `${given.answer} ${wish}` } : given;
@@ -286,7 +287,7 @@ const routes = {
   async 'POST /api/posts/translate'({ req }) {
     const input = await bodyJson(req), post = text(input.post, 4000);
     if (!post) throw new HttpError(400, 'There is no caption to translate yet.');
-    if (!Object.hasOwn(CAPTION_LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
+    if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     if (input.gender && !['Male', 'Female'].includes(input.gender)) throw new HttpError(400, 'Please pick how the caption speaks.');
     spend(req, 'calls');
     return translatePost(post, input.language, input.gender);

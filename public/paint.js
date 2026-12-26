@@ -219,6 +219,11 @@ function* finish(seen) {
         if (y > -6 && !(t.r.w > t.r.h && middle > 0.35 && middle < 0.7)) yield `${s.name} sits on a rule: leave at least 20 between them`;
       } else if (t.type === 'box' && s.size < 170 && y > 0 && !inside(r, t.r, 12) && (t.line || !(r.x <= t.r.x && r.y <= t.r.y && r.x + r.w >= t.r.x + t.r.w && r.y + r.h >= t.r.y + t.r.h))) yield `${s.name} runs over the edge of a box, or touches its border: put it well inside or well outside`;
     }
+    for (const big of words) {
+      if (big.size < s.size * 2 || Math.min(r.x + r.w, big.r.x + big.r.w) - Math.max(r.x, big.r.x) < 4) continue;
+      const between = Math.max(r.y - big.r.y - big.r.h, big.r.y - r.y - r.h);
+      if (between > -6 && between < 26) yield `${s.name} nearly touches ${big.name}: leave at least 40 between them`;
+    }
     if (s.size > 120 || things.some((t) => t.type === 'box' && t.r.w < W * 0.95 && inside(r, t.r))) continue; // words in a box belong to the box
     const lines = [56, W - 56, W / 2, ...seen.filter((o) => o !== s && !o.turn).flatMap((o) => [o.r.x, o.r.x + o.r.w, o.r.x + o.r.w / 2])];
     if (![r.x, r.x + r.w, r.x + r.w / 2].some((mine) => lines.some((l) => Math.abs(l - mine) < 9))) yield `${s.name} lines up with nothing: give it the same left edge, right edge or centre as the other words`;

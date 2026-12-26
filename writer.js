@@ -1,5 +1,6 @@
 // Writes the captions that go with a post, and checks them against what the builder said.
 import { seriesOf } from './brief.js';
+import { LANGUAGES, mixed } from './languages.js';
 import { decide, translate, write } from './sarvam.js';
 
 const CHECKERS = ['glm5.3-flash', 'gemma4'];
@@ -13,7 +14,8 @@ export const clean = (s, max) => {
 /** What the builder gave us, as data. Commit times are already in the builder's own time zone. */
 const facts = ({ name, story, commits, earlier }) => JSON.stringify({ project: name || '(no name given)', told_us: story, commits, ...seriesOf(earlier) });
 
-export const POST_LANGUAGES = { same: 'the language, the mix of languages and the alphabet that told_us is written in', en: 'plain English', hinglish: 'Hinglish in English letters, the way friends text' };
+/** What a caption can be written in, for the writer. */
+export const POST_LANGUAGES = { same: 'the language, the mix of languages and the alphabet that told_us is written in', hinglish: 'Hinglish in English letters, the way friends text', ...Object.fromEntries(Object.keys(LANGUAGES).map((id) => [id, mixed(id)])) };
 const X_TAGS = '@SarvamAI @SarvamForDevs #SarvamYearEndHackathon';
 const LINKEDIN_TAGS = '#SarvamAI #SarvamYearEndHackathon #BuildInPublic';
 /** How somebody talks, from what they said here and from posts they wrote before. Short notes that a person can read and change. */
@@ -93,10 +95,6 @@ export async function unsaid(told, list) {
   return list.filter((_, i) => isNew(answers[`s${i}`]));
 }
 
-/** The languages Mayura can turn a caption into. */
-export const CAPTION_LANGUAGES = {
-  'hi-IN': 'Hindi', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati', 'kn-IN': 'Kannada', 'ml-IN': 'Malayalam', 'mr-IN': 'Marathi', 'od-IN': 'Odia', 'pa-IN': 'Punjabi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu', 'en-IN': 'English',
-};
 const MAYURA_MOST = 1000;
 /** A paragraph in pieces that Mayura takes, cut between sentences, or between words if a sentence is too long. */
 export function pieces(text, most = MAYURA_MOST) {
@@ -116,11 +114,13 @@ const inEnglish = (text) => write(CHECKERS, `Put this post into plain spoken Eng
   if (a.trim().length < text.length * 0.3) throw new Error('The English version is too short.');
   return a.trim();
 }, { effort: 'low', temperature: 0.2 });
+/** Posts drop the "I" ("Built an alarm"). Mayura then has to guess who did it, and often says "they" in languages where the verb shows it. */
+export const withSubject = (text) => text.replace(/(^|[.!?]\s+)(Built|Made|Tested|Shipped|Fixed|Wrote|Spent|Learned|Added|Found|Broke|Tried|Launched)(?=\s+(?!in\b|by\b|with\b|for\b|from\b))/g, (_, before, verb) => `${before}I ${verb.toLowerCase()}`);
 const digits = (s) => (s.match(/\d+/g) ?? []).sort().join(' ');
 /** A caption in another language, paragraph by paragraph, with its tags left alone. Says whether its numbers survived. */
 export async function translatePost(post, language, gender) {
   const [, body, tags] = /^([\s\S]*?)((?:\s*[#@][\p{L}\p{N}_]+)*)\s*$/u.exec(post);
-  const source = garbled(body) ? await inEnglish(body).catch(() => body) : body;
+  const source = garbled(body) ? await inEnglish(body).catch(() => body) : withSubject(body);
   const parts = await Promise.all(source.split(/\n\s*\n/).filter((p) => p.trim()).map(async (p) => (await Promise.all(pieces(p).map((piece) => translate(piece, language, gender)))).join(' ')));
   return { text: [...parts, tags.trim()].filter(Boolean).join('\n\n'), numbersKept: digits(body) === digits(parts.join(' ')) };
 }

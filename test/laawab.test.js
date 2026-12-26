@@ -9,14 +9,14 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'laawab-'));
 process.env.SARVAM_API_KEY = 'test'; 
 const { server } = await import('../server.js');
 const store = await import('../store.js');
-const { inventedNumbers, readIdeas } = await import('../designer.js');
+const { inBoth, inventedNumbers, readIdeas } = await import('../designer.js');
 const { hue, lookOf, looksLike } = await import('../looks.js');
 const { agreed, PASSAGES } = await import('../own-voice.js');
 const { cues } = await import('../public/camera.js');
 const { cleanScene, lastScene, readLines, readScenes, voiceFor } = await import('../film.js');
 const { lostWords, readSlides } = await import('../carousel.js');
 const { cleanPoster, readPoster } = await import('../poster.js');
-const { pieces, sentences } = await import('../writer.js');
+const { pieces, sentences, withSubject } = await import('../writer.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
@@ -50,12 +50,12 @@ test('reads commits from a public repo, and only from GitHub', async () => {
 
 test('drafts both posts from commits alone, with our tags and no others', async () => {
   const commits = [{ at: 'Sat, 3:12 am', text: 'fix bracket' }, { at: 'Sat, 3:40 am', text: 'fix the fix' }];
-  const out = await (await post('/api/posts', { commits, postLanguage: 'en', samples: 'I write short.' })).json();
+  const out = await (await post('/api/posts', { commits, postLanguage: 'en-IN', samples: 'I write short.' })).json();
   assert.equal(out.x, 'One missing bracket cost me three hours.\n\n@SarvamAI @SarvamForDevs #SarvamYearEndHackathon');
   assert.equal(out.linkedin, 'I lost three hours to one bracket, and I looked everywhere else first.\n\nIt works now.\n\n#SarvamAI #SarvamYearEndHackathon #BuildInPublic');
   const sent = JSON.parse(seen.findLast((s) => s.body?.messages?.[0].content.includes('[LINKEDIN]')).body.messages[1].content);
   assert.deepEqual([sent.commits, sent.my_old_posts], [commits, 'I write short.']);
-  assert.equal((await post('/api/posts', { commits: commits.slice(1), postLanguage: 'en' })).status, 400);
+  assert.equal((await post('/api/posts', { commits: commits.slice(1), postLanguage: 'en-IN' })).status, 400);
   assert.equal((await post('/api/posts', { commits, postLanguage: 'toString' })).status, 400);
 });
 
@@ -117,7 +117,7 @@ test('asks one question, replaces ideas that were used before, repairs facts, an
   assert.equal((await post('/api/redesign', { ...again, poster: 'nope' })).status, 400);
   await post('/api/chosen', { idea: ideas[0], poster: made.poster }); await store.load();
   assert.deepEqual(store.usedPictures(), ['a tin full of bells', `${ideas[0].kind} ${lookOf(made.poster, ideas[0])}`]);
-  const posts = await (await post('/api/posts', { ...mine, picture: ideas[0].form, postLanguage: 'en' })).json();
+  const posts = await (await post('/api/posts', { ...mine, picture: ideas[0].form, postLanguage: 'en-IN' })).json();
   assert.ok(posts.x && posts.linkedin);
 });
 
@@ -270,7 +270,7 @@ test('translates a caption with Mayura, in pieces it accepts, and leaves the tag
 
 test('Prism reads each sentence of a caption and helps to rank the ideas', async () => {
   assert.deepEqual(sentences({ x: 'It broke at 3 am. I slept.\n\n@SarvamAI', linkedin: 'It broke at 3 am.\n\nThen it worked! Ha.' }), ['It broke at 3 am.', 'I slept.', 'Then it worked!']);
-  const posts = await (await post('/api/posts', { ...story, postLanguage: 'en' })).json();
+  const posts = await (await post('/api/posts', { ...story, postLanguage: 'en-IN' })).json();
   assert.equal(posts.doubts.length, 1);
   assert.match(posts.doubts[0], /everywhere else first/);
   const asked = seen.filter((s) => s.path === '/v2/systemone').map((s) => s.body);
@@ -295,4 +295,23 @@ test('tells the models what was posted before, and that it is background', async
   const asked = JSON.parse(seen.slice(from).find((s) => s.body?.messages?.[0].content.includes('You are the creative director')).body.messages[1].content);
   assert.deepEqual(asked.earlier_posts, [{ when: 'yesterday', told_us: 'The bracket broke.', post_said: 'One bracket' }]);
   assert.match(asked.about_earlier_posts, /background/);
+});
+
+test('ideas keep words in Indian letters, and posts in two languages need both', () => {
+  const idea = (line) => `LINE: ${line}\nSMALL: मैंने एक app बनाया\nFORM: a sign\nLOOK: #FF0000 paper\nMOOD: loud\nMOMENT: You slept\nKIND: a loud sign`;
+  const ideas = readIdeas([idea('पूरी बस जाग गई / except me'), idea('"except me"'), idea('conductor ने हिलाया / still asleep')].join('\n\n'));
+  assert.deepEqual(ideas.map((i) => i.line), ['पूरी बस जाग गई / except me', 'except me', 'conductor ने हिलाया / still asleep']);
+  assert.equal(ideas[0].small, 'मैंने एक app बनाया'); assert.equal(ideas[0].look, '#FF0000 paper');
+  assert.deepEqual(inBoth(ideas, 'hi-IN').map((i) => i.line), ['पूरी बस जाग गई except me']);
+  assert.deepEqual(inBoth(ideas.slice(1), 'hi-IN').map((i) => i.line), ['conductor ने हिलाया still asleep']);
+  assert.equal(inBoth(ideas, '').length, 3);
+});
+
+test('words in Indian letters are always set in a face that has them', () => {
+  const { layers } = cleanPoster({ paper: '#ffffff', layers: [{ type: 'word', text: 'पूरी बस', x: 56, y: 56, w: 900, h: 300, font: 'Anton', color: '#000000' }, { type: 'word', text: 'எல்லாரும்', x: 56, y: 456, w: 900, h: 300, font: 'Baloo 2', color: '#000000' }] });
+  assert.deepEqual(layers.map((l) => l.cut.font), ['Anek Devanagari', 'Anek Tamil']);
+});
+
+test('a caption says who did it before it is translated', () => {
+  assert.equal(withSubject('Built an alarm. Tested it twice. It woke me. Built in India.'), 'I built an alarm. I tested it twice. It woke me. Built in India.');
 });

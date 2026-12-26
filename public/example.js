@@ -20,7 +20,10 @@ async function show() {
     const got = await res.json();
     $('toldStory').textContent = got.story; $('toldQuestion').textContent = got.question; $('toldAnswer').textContent = got.answer;
     $('threePosts').replaceChildren(...await Promise.all(got.posts.map((p) => picture(p, words(p.poster)))));
+    $('mixedPosts').replaceChildren(...await Promise.all(got.mixed.map((p) => picture(p, words(p.poster)))));
     $('swipe').replaceChildren(...await Promise.all([got.after, ...got.deck.posters.map((poster) => ({ poster, fonts: got.deck.fonts }))].map((p) => picture(p, words(p.poster)))));
+    const { languages } = await (await fetch('api/hello')).json();
+    $('exampleLanguage').replaceChildren(...Object.entries(languages).map(([id, name]) => new Option(name, id)));
     const caption = (lang) => { $('exampleCaption').textContent = lang === 'en-IN' ? got.x : got.other[lang]; $('exampleCaption').lang = lang; };
     $('exampleLanguage').onchange = () => caption($('exampleLanguage').value);
     caption('en-IN');

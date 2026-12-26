@@ -1,5 +1,5 @@
 // The typefaces Laawab designs with. A short list of good ones beats the whole of Google Fonts, and every one of them has been seen to work.
-// w: weights from lightest to heaviest. wide: narrowest and widest, in percent, for faces that can change their width. big: too odd or too heavy for small lines.
+// w: weights from lightest to heaviest. wide: narrowest and widest, in percent, for faces that can change their width. script: the Indian script it has besides latin. big: too odd or too heavy for small lines.
 export const FACES = {
   'Archivo': { w: [100, 900], wide: [62, 125], is: 'sturdy grotesque, from very condensed to very wide' },
   'Anybody': { w: [100, 900], wide: [50, 150], is: 'squarish and elastic, from needle thin to enormously wide' },
@@ -18,8 +18,8 @@ export const FACES = {
   'Rubik Mono One': { w: [400], big: true, is: 'fat square capitals' },
   'Titan One': { w: [400], big: true, is: 'fat, soft, snack packet' },
   'Chango': { w: [400], big: true, is: 'bouncy, fat, sweet shop' },
-  'Shrikhand': { w: [400], big: true, is: 'fat Indian truck and shop script, latin' },
-  'Rozha One': { w: [400], big: true, is: 'very high contrast display, also Devanagari' },
+  'Shrikhand': { w: [400], big: true, script: 'Gujarati', is: 'fat Indian truck and shop script' },
+  'Rozha One': { w: [400], big: true, script: 'Devanagari', is: 'very high contrast display' },
   'Abril Fatface': { w: [400], big: true, is: 'glamorous fat serif' },
   'Gloock': { w: [400], big: true, is: 'dramatic newspaper serif' },
   'Instrument Serif': { w: [400], is: 'elegant condensed serif' },
@@ -33,20 +33,53 @@ export const FACES = {
   'DotGothic16': { w: [400], big: true, is: 'pixel display board' },
   'Doto': { w: [100, 900], big: true, is: 'dot matrix board' },
   'Caveat Brush': { w: [400], big: true, is: 'quick marker pen' },
-  'Mukta': { w: [200, 300, 400, 500, 600, 700, 800], is: 'Devanagari and latin, clean, signs' },
-  'Baloo 2': { w: [400, 800], is: 'Devanagari and latin, fat and friendly' },
-  'Anek Bangla': { w: [100, 800], wide: [75, 125], is: 'Bengali and latin' },
-  'Anek Tamil': { w: [100, 800], wide: [75, 125], is: 'Tamil and latin' },
-  'Anek Telugu': { w: [100, 800], wide: [75, 125], is: 'Telugu and latin' },
-  'Anek Kannada': { w: [100, 800], wide: [75, 125], is: 'Kannada and latin' },
-  'Anek Malayalam': { w: [100, 800], wide: [75, 125], is: 'Malayalam and latin' },
-  'Anek Gujarati': { w: [100, 800], wide: [75, 125], is: 'Gujarati and latin' },
-  'Anek Gurmukhi': { w: [100, 800], wide: [75, 125], is: 'Punjabi and latin' },
-  'Anek Odia': { w: [100, 800], wide: [75, 125], is: 'Odia and latin' },
-  'Anek Devanagari': { w: [100, 800], wide: [75, 125], is: 'Devanagari and latin, narrow to wide' },
+  // For Indian scripts. Each has latin letters too. The Anek of a script is what we fall back on.
+  'Anek Devanagari': { w: [100, 800], wide: [75, 125], script: 'Devanagari', is: 'modern sans, thin to heavy' },
+  'Baloo 2': { w: [400, 500, 600, 700, 800], script: 'Devanagari', is: 'fat and friendly' },
+  'Mukta': { w: [200, 300, 400, 500, 600, 700, 800], script: 'Devanagari', is: 'clean, signs' },
+  'Tiro Devanagari Hindi': { w: [400], script: 'Devanagari', is: 'fine book serif' },
+  'Khand': { w: [300, 400, 500, 600, 700], script: 'Devanagari', is: 'tall headline' },
+  'Modak': { w: [400], big: true, script: 'Devanagari', is: 'enormously fat, sweet shop' },
+  'Yatra One': { w: [400], big: true, script: 'Devanagari', is: 'painted railway and shop signs' },
+  'Gajraj One': { w: [400], big: true, script: 'Devanagari', is: 'heavy film poster' },
+  'Anek Bangla': { w: [100, 800], wide: [75, 125], script: 'Bengali', is: 'modern sans, thin to heavy' },
+  'Baloo Da 2': { w: [400, 500, 600, 700, 800], script: 'Bengali', is: 'fat and friendly' },
+  'Tiro Bangla': { w: [400], script: 'Bengali', is: 'fine book serif' },
+  'Galada': { w: [400], big: true, script: 'Bengali', is: 'bold brush script' },
+  'Anek Gujarati': { w: [100, 800], wide: [75, 125], script: 'Gujarati', is: 'modern sans, thin to heavy' },
+  'Baloo Bhai 2': { w: [400, 500, 600, 700, 800], script: 'Gujarati', is: 'fat and friendly' },
+  'Rasa': { w: [300, 400, 500, 600, 700], script: 'Gujarati', is: 'text serif' },
+  'Mogra': { w: [400], big: true, script: 'Gujarati', is: 'bouncy sign painting' },
+  'Anek Gurmukhi': { w: [100, 800], wide: [75, 125], script: 'Gurmukhi', is: 'modern sans, thin to heavy' },
+  'Baloo Paaji 2': { w: [400, 500, 600, 700, 800], script: 'Gurmukhi', is: 'fat and friendly' },
+  'Tiro Gurmukhi': { w: [400], script: 'Gurmukhi', is: 'fine book serif' },
+  'Anek Tamil': { w: [100, 800], wide: [75, 125], script: 'Tamil', is: 'modern sans, thin to heavy' },
+  'Baloo Thambi 2': { w: [400, 500, 600, 700, 800], script: 'Tamil', is: 'fat and friendly' },
+  'Tiro Tamil': { w: [400], script: 'Tamil', is: 'fine book serif' },
+  'Arima': { w: [100, 700], script: 'Tamil', is: 'soft, round ends' },
+  'Coiny': { w: [400], big: true, script: 'Tamil', is: 'very fat and round' },
+  'Anek Telugu': { w: [100, 800], wide: [75, 125], script: 'Telugu', is: 'modern sans, thin to heavy' },
+  'Baloo Tammudu 2': { w: [400, 500, 600, 700, 800], script: 'Telugu', is: 'fat and friendly' },
+  'Tiro Telugu': { w: [400], script: 'Telugu', is: 'fine book serif' },
+  'Ramabhadra': { w: [400], big: true, script: 'Telugu', is: 'heavy film title' },
+  'Ravi Prakash': { w: [400], big: true, script: 'Telugu', is: 'brush lettering' },
+  'Anek Kannada': { w: [100, 800], wide: [75, 125], script: 'Kannada', is: 'modern sans, thin to heavy' },
+  'Baloo Tamma 2': { w: [400, 500, 600, 700, 800], script: 'Kannada', is: 'fat and friendly' },
+  'Tiro Kannada': { w: [400], script: 'Kannada', is: 'fine book serif' },
+  'Akaya Kanadaka': { w: [400], big: true, script: 'Kannada', is: 'bold pen lettering' },
+  'Anek Malayalam': { w: [100, 800], wide: [75, 125], script: 'Malayalam', is: 'modern sans, thin to heavy' },
+  'Baloo Chettan 2': { w: [400, 500, 600, 700, 800], script: 'Malayalam', is: 'fat and friendly' },
+  'Manjari': { w: [100, 400, 700], script: 'Malayalam', is: 'smooth, round curves' },
+  'Chilanka': { w: [400], script: 'Malayalam', is: 'handwriting' },
+  'Anek Odia': { w: [100, 800], wide: [75, 125], script: 'Oriya', is: 'modern sans, thin to heavy' },
+  'Baloo Bhaina 2': { w: [400, 500, 600, 700, 800], script: 'Oriya', is: 'fat and friendly' },
+  'Noto Serif Oriya': { w: [400, 500, 600, 700], script: 'Oriya', is: 'text serif' },
 };
 const BROWSER = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36' }; // Google sends WOFF2 only to browsers it knows
 const between = (n, [low, high]) => Math.max(low, Math.min(high, n));
+
+/** The faces made for an Indian script. The first one works at every size and weight. */
+export const facesFor = (script) => Object.keys(FACES).filter((f) => FACES[f].script === script).sort((a, b) => b.startsWith('Anek') - a.startsWith('Anek'));
 
 /** The closest cut of a face that really exists. */
 export function cut(font, weight, wide) {

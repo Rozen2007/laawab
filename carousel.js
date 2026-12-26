@@ -1,17 +1,18 @@
 // Tells a story with several steps as a few slides to swipe through. The finished post is the first one, and the rest are laid out to belong to it.
-import { DRAWERS, facts, IGNORE, JUDGES, QUICK, THINKERS, voiceOf } from './brief.js';
+import { DRAWERS, facts, IGNORE, JUDGES, mixOf, QUICK, THINKERS, voiceOf } from './brief.js';
 import { faceList, LAYERS, PHOTO } from './designer.js';
 import { cleanPoster, readJson, wordsIn } from './poster.js';
 import { write } from './sarvam.js';
 import { clean, unsaid } from './writer.js';
 
 const MOST = 5; // slides after the first
+const TURNS = 'The languages take turns: the big words of one slide are NATIVE, those of the next are English, and so on, each slide only once and never the same thing in both. Small lines are the mix.';
 
 /** Rows of "big words | small line | layout", or nothing at all when the story is a single moment. */
 export function readSlides(answer, words = 11) {
   if (/^\W*ONE MOMENT/im.test(answer) && !answer.includes('|')) return [];
   const slides = answer.split('\n').map((row) => row.replace(/\*\*/g, '').split('|').map((c) => c.replace(/^\W*(?:BIG WORDS|SMALL LINE|LAYOUT)\s*:\s*/i, '').trim())).map((c) => (c[0] === '' ? c.slice(1) : c))
-    .filter((c) => c.length >= 3 && !/^(?:big(?: words)?|[-: ]+)$/i.test(c[0])).map(([big, small, form]) => ({ big: clean(big.replace(/^\W*(?:slide )?\d+[.):]\s+/i, ''), 90), small: /^\W*(?:none|empty)?\W*$/i.test(small) ? '' : clean(small, 260), form: clean(form, 400) })).filter((s) => s.big);
+    .filter((c) => c.length >= 3 && !/^(?:big(?: words)?|[-: ]+)$/i.test(c[0])).map(([big, small, form]) => ({ big: clean(big.replace(/^\W*(?:slide )?\d+[.):]\s+/i, ''), 90), small: /^[^\p{L}\p{N}]*(?:none|empty)?[^\p{L}\p{N}]*$/iu.test(small) ? '' : clean(small, 260), form: clean(form, 400) })).filter((s) => s.big);
   if (slides.some((s) => s.big.split(' ').length > words)) throw new Error('The big words of a slide are too many.');
   if (slides.length < 2) throw new Error('The carousel came back too short.');
   return slides.length > MOST ? [...slides.slice(0, MOST - 1), slides.at(-1)] : slides;
@@ -30,7 +31,7 @@ Otherwise write 3 to 5 slides:
 - No dashes. First person, in the language and alphabet the builder used. A stranger who does not code follows every slide.
 - Use only what the builder told us. No new number, time, person, reply, feeling, reason or result.
 - LAYOUT: how this slide's lettering acts out what it says, with only lettering, flat colour and empty space, never a shape, a line, a picture or a symbol of something: what is enormous, what is tiny, what is repeated, missing, crossed out, upside down or alone. A different way for each slide. Only the words of that slide are on it.
-${voiceOf(input)}${IGNORE}
+${voiceOf(input)}${mixOf(input, TURNS)}${IGNORE}
 Answer with only one row for each slide after the first, in this format:
 BIG WORDS | SMALL LINE | LAYOUT`;
   const given = `WHAT THE BUILDER TOLD US\n${facts(input)}\n\nSLIDE 1, ALREADY MADE\nBIG WORDS: ${idea.line}\nSMALL LINE: ${idea.small}\nLOOK: ${idea.form} ${idea.look}`;
@@ -42,7 +43,7 @@ BIG WORDS | SMALL LINE | LAYOUT`;
 - The order is the order in which it happened, and the last slide is where the story stands now. If that is missing, add it from their words. No slide says again what another slide said. Slide 1 only hints at the story, so a slide may tell fully what it hints at. Keep at least 3 slides.
 - Big words are at most 7 words and make sense alone. Cut longer ones down, and put what matters of the rest into the small line. Small lines are natural, whole sentences.
 - If a slide is right, copy it exactly. Do not make it more polished than the builder talks.
-${voiceOf(input)}${IGNORE}
+${voiceOf(input)}${mixOf(input, TURNS)}${IGNORE}
 Answer with only the rows, in the same format: BIG WORDS | SMALL LINE | LAYOUT`, `${given}\n\nSLIDES\n${slides.map((s) => `${s.big} | ${s.small || 'none'} | ${s.form}`).join('\n')}`, (a) => { const out = read(a); if (out.length < Math.min(3, slides.length)) throw new Error('The editor cut too much.'); return out; }, { ...QUICK, temperature: 0.2 }).catch(() => slides);
   // Steps make a model fill the gaps between them. What Prism is sure they never said goes: a small line alone, or the slide if it is the big words.
   const made = new Set(await unsaid({ what_they_told_us: facts(input) }, edited.flatMap((s) => [s.big, s.small]).filter(Boolean)).catch(() => []));
@@ -100,10 +101,10 @@ ${faces}
 ${IGNORE}`;
 const outline = (slides, poster) => `SLIDE 1, FINISHED\n${JSON.stringify(poster)}\n\nTHE SLIDES TO LAY OUT\n${slides.map((s, i) => `${i + 2}. BIG WORDS: ${s.big}\nSMALL LINE: ${s.small || '(none)'}\nLAYOUT: ${s.form}`).join('\n\n')}`;
 
-export const drawSlides = (input, slides, poster, hasPhoto) => write(DRAWERS, `${studio(hasPhoto, faceList(poster))}
+export const drawSlides = (input, slides, poster, hasPhoto) => write(DRAWERS, `${studio(hasPhoto, faceList(poster, input.mix))}
 Answer with only this JSON, with exactly ${slides.length} slides, not slide 1: {"slides": [{"paper": "#hex", "layers": [...]}, ...]}`, `PRODUCT\n${input.name || '(no name given)'}\n\n${outline(slides, poster)}`, (a) => readDeck(a, slides.length, hasPhoto), { effort: 'low', maxTokens: 18_000, timeoutMs: 110_000 });
 
 /** Sees all slides side by side as they came out, and corrects them, or changes them as the person asked. */
-export const fixSlides = (slides, poster, { deck, picture, faults, wish, hasPhoto }) => write(['glm5.3-flash', 'gemma4'], `${studio(hasPhoto, faceList(poster))}
+export const fixSlides = (slides, poster, { deck, picture, faults, wish, hasPhoto, mix }) => write(['glm5.3-flash', 'gemma4'], `${studio(hasPhoto, faceList(poster, mix))}
 You see all slides side by side, with slide 1 on the left. ${wish ? 'The builder asked for a change. Do exactly that, also where it changes the words, keep everything else, and fix the measured faults.' : 'Fix the faults we measured. Then fix what a good designer would see at once: big words that could be much bigger, words that are missing, things that nearly line up, a slide that looks empty by mistake, two slides that look the same. Leave a slide that is good exactly as it is.'}
 Answer with only the complete JSON of your ${deck.length} slides, without slide 1: {"slides": [...]}`, `${outline(slides, poster)}\n\nFAULTS\n${faults.join('\n') || 'none measured'}${wish ? `\n\nTHE BUILDER ASKED FOR\n${wish}` : ''}\n\nYOUR SLIDES NOW\n${JSON.stringify({ slides: deck })}`, (a) => readDeck(a, deck.length, hasPhoto), { effort: 'low', maxTokens: 18_000, timeoutMs: 100_000, picture });

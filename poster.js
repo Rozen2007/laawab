@@ -1,6 +1,7 @@
 // A poster is a short list of flat layers. Models write the list, this file decides what may be in it, and public/paint.js draws it.
 // Nothing in a poster is code: only numbers, colours, words and the names of faces we know.
-import { cut, FACES } from './fonts.js';
+import { cut, FACES, facesFor } from './fonts.js';
+import { scriptsIn } from './languages.js';
 
 export const W = 1080, H = 1350;
 const KINDS = ['word', 'text', 'box', 'circle', 'line', 'stripes', 'shape', 'photo'];
@@ -19,7 +20,8 @@ function layer(l, hasPhoto) {
     turn: number(l.turn, -180, 180, 0), color: colour(l.color, '#111111'),
     copies: Math.round(number(l.repeat?.copies, 1, 12, 1)), dx: number(l.repeat?.dx, -W, W, 0), dy: number(l.repeat?.dy, -H, H, 0),
   };
-  const font = Object.hasOwn(FACES, l.font) ? l.font : 'Archivo';
+  const script = scriptsIn(typeof l.text === 'string' ? l.text : '')[0], asked = Object.hasOwn(FACES, l.font) ? l.font : 'Archivo', able = !script || FACES[asked].script === script;
+  const font = able ? asked : facesFor(script)[0]; // a face without these letters would show boxes, or somebody else's font
   const face = () => cut(font, number(l.weight, 100, 900, 700), number(l.wide, 50, 150, 100));
   if (l.type === 'word') {
     const text = words(l.text, 60).replace(/\n+/g, ' ');
@@ -27,7 +29,7 @@ function layer(l, hasPhoto) {
   }
   if (l.type === 'text') {
     const text = words(l.text, 400), size = number(l.size, 38, 400, 44), small = size < 72;
-    const plain = small && FACES[font].big && !/[^\u0000-\u024f\u2000-\u22ff]/.test(text) ? 'Hanken Grotesk' : font;
+    const plain = small && FACES[font].big ? (script ? facesFor(script)[0] : 'Hanken Grotesk') : font;
     return text ? { ...out, text, cut: small ? cut(plain, Math.max(500, number(l.weight, 100, 900, 600)), Math.max(90, number(l.wide, 50, 150, 100))) : face(), size, leading: number(l.leading, 0.8, 1.3, 1.2), align: one(l.align, ['left', 'center', 'right']) } : null;
   }
   if (l.type === 'box') return { ...out, round: number(l.round, 0, 700, 0), line: number(l.line, 0, 60, 0) };

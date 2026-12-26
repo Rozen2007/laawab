@@ -16,7 +16,7 @@ let before = []; // earlier versions of the chosen post
 let round = 0; // goes up when new ideas are asked for, so late designs of old ones are dropped
 
 let going = null; // the project whose series goes on, if one does
-const material = () => ({ name: $('name').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', tone: $('tone').value, commits: commitsPicked(), ...(going && { earlier: earlier(going) }) });
+const material = () => ({ name: $('name').value, mix: $('mix').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', tone: $('tone').value, commits: commitsPicked(), ...(going && { earlier: earlier(going) }) });
 const open = (id) => { $(id).hidden = false; $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 
 async function look(made) {
@@ -365,7 +365,9 @@ listenTo('mic', 'micStatus', 'story'); listenTo('mic2', 'mic2Status', 'answer');
 readCommits();
 const hello = await api('hello').catch(() => null);
 $('offline').hidden = Boolean(hello?.live);
-for (const [id, list] of [['filmLanguage', hello?.languages], ['filmVoice', hello?.narrators], ['otherLanguage', hello?.captionLanguages]]) for (const [value, name] of Object.entries(list ?? {})) $(id).add(new Option(name, value));
+for (const [id, list] of [['mix', hello?.languages], ['filmLanguage', hello?.languages], ['postLanguage', hello?.languages], ['otherLanguage', hello?.languages], ['filmVoice', hello?.narrators]]) for (const [value, name] of Object.entries(list ?? {})) $(id).add(new Option(name, value));
+$('otherLanguage').value = 'hi-IN';
+$('mix').onchange = () => { $('postLanguage').value = $('mix').value || 'same'; if ($('mix').value) $('filmLanguage').value = $('mix').value; }; // one choice for everything, and each can still be changed
 $('filmVoice').add(new Option('My own voice', 'mine'));
 $('filmVoice').onchange = () => { $('mineBox').hidden = $('filmVoice').value !== 'mine'; };
 $('passage').onchange = () => { $('reading').textContent = hello?.passages?.[$('passage').value] ?? ''; };

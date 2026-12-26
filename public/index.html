@@ -54,10 +54,13 @@
     <div class="told"><div><h3>What they said</h3><p id="toldStory"></p></div><div><h3 id="toldQuestion"></h3><p id="toldAnswer"></p></div></div>
     <h3>Three posts, and no template</h3>
     <div id="threePosts" class="strip"></div>
+    <h3>The same story, half in Hindi, Bengali or Tamil</h3>
+    <p>Pick a language and the post sets it against English. One sets up the line, the other turns it. There are ten to pick from.</p>
+    <div id="mixedPosts" class="strip"></div>
     <div class="told">
       <div><h3>The first one, turned pink, as a film</h3><canvas id="exampleFilm" width="1080" height="1350" role="img" aria-label="A short film made of words, which ends on the post"></canvas>
         <div id="exampleHeard" class="row" role="group" aria-label="Language you hear"></div><div class="row"><button id="playExample">Play with sound</button></div><p class="status" id="exampleFilmStatus" role="status"></p></div>
-      <div><h3>The caption for X</h3><label>In<select id="exampleLanguage"><option value="en-IN">English, the way they talk</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option><option value="bn-IN">Bengali</option></select></label><p id="exampleCaption"></p></div>
+      <div><h3>The caption for X</h3><label>In<select id="exampleLanguage"></select></label><p id="exampleCaption"></p></div>
     </div>
     <h3>And as a carousel</h3>
     <div id="swipe" class="strip" tabindex="0" aria-label="The slides, side by side"></div>
@@ -73,6 +76,8 @@
     <label for="answer" id="question"></label>
     <textarea id="answer" rows="3" maxlength="1000"></textarea>
     <div class="talk"><button id="mic2" class="mic" data-state="idle"><span></span>Tap and talk</button><p class="status" id="mic2Status" role="status">The odd little details make the post.</p></div>
+    <label class="short">Words on the post<select id="mix"><option value="">The way I told it</option></select></label>
+    <p class="status" id="mixNote">Pick a language and the post sets it against English, in both scripts.</p>
     <button id="find" class="big">Design my post</button>
     <p class="status" id="findStatus" role="status"></p>
   </section>
@@ -139,7 +144,7 @@
     <h2>Your caption</h2>
     <label>How you sound<textarea id="tone" rows="4" maxlength="900" aria-describedby="toneNote"></textarea></label>
     <p class="status" id="toneNote">This is what I hear in your words. Change it if that isn’t you, then write the caption again.</p>
-    <div class="pair"><label>Write it in<select id="postLanguage"><option value="same">The way I told it</option><option value="en">English</option><option value="hinglish">Hinglish</option></select></label></div>
+    <div class="pair"><label>Write it in<select id="postLanguage"><option value="same">The way I told it</option><option value="hinglish">Hinglish, in English letters</option></select></label></div>
     <button id="draft" class="quiet">Write it again</button>
     <p class="status" id="draftStatus" role="status"></p>
     <label>For X<textarea id="x" rows="5"></textarea></label>
