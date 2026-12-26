@@ -42,18 +42,22 @@ function layer(l, hasPhoto) {
   return { ...out, crop: [cx, cy, number(crop[2], 0.05, 1 - cx, 1 - cx), number(crop[3], 0.05, 1 - cy, 1 - cy)], round: number(l.round, 0, 200, 0) };
 }
 
+/** One layer, from a model or already cleaned once, or null if it can't be drawn. */
+export const cleanLayer = (l, hasPhoto) => layer(l?.cut ? { ...l, font: l.cut.font, weight: l.cut.weight, wide: l.cut.wide, repeat: l } : l, hasPhoto);
+
 /** Any list of layers, from a model or from a browser, made safe to draw. */
 export function cleanPoster(given, hasPhoto = false) {
-  const layers = (Array.isArray(given?.layers) ? given.layers : []).slice(0, MOST).map((l) => layer(l?.cut ? { ...l, font: l.cut.font, weight: l.cut.weight, wide: l.cut.wide, repeat: l } : l, hasPhoto)).filter(Boolean);
+  const layers = (Array.isArray(given?.layers) ? given.layers : []).slice(0, MOST).map((l) => cleanLayer(l, hasPhoto)).filter(Boolean);
   if (!layers.some((l) => l.type === 'word' || l.type === 'text')) throw new Error('The poster has no words.');
   return { paper: colour(given.paper, '#ffffff'), layers };
 }
 
-export function readPoster(answer, hasPhoto) {
+export function readJson(answer) {
   const from = answer.indexOf('{'), to = answer.lastIndexOf('}');
-  if (from < 0 || to < from) throw new Error('No poster came back.');
-  return cleanPoster(JSON.parse(answer.slice(from, to + 1).replace(/^\s*\/\/.*$/gm, '').replace(/,\s*([}\]])/g, '$1')), hasPhoto);
+  if (from < 0 || to < from) throw new Error('No layout came back.');
+  return JSON.parse(answer.slice(from, to + 1).replace(/^\s*\/\/.*$/gm, '').replace(/,\s*([}\]])/g, '$1'));
 }
+export const readPoster = (answer, hasPhoto) => cleanPoster(readJson(answer), hasPhoto);
 
 export const lettering = (poster) => poster.layers.filter((l) => l.cut);
 export const wordsIn = (poster) => lettering(poster).map((l) => l.text.replace(/\n/g, ' '));

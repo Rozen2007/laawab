@@ -1,4 +1,5 @@
 // Draws a show on one canvas, plays its voices, and can film itself. Every frame depends only on the time.
+import { Camera, spoken } from './camera.js';
 import { ACTORS, dress, pose } from './actors.js';
 import { opening, punchline } from './drums.js';
 
@@ -178,17 +179,8 @@ export class Stage {
     this.stop();
     await this.ctx.resume();
     const { show, ctx } = this, out = film ? ctx.createMediaStreamDestination() : ctx.destination;
-    let filmed = null, recorder = null;
-    if (film) {
-      const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-      if (!type) throw new Error('This browser cannot save video. Please try Chrome or Safari.');
-      const stream = new MediaStream([...this.canvas.captureStream(30).getTracks(), ...out.stream.getTracks()]);
-      recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6_000_000 });
-      const parts = [];
-      recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
-      filmed = new Promise((done) => { recorder.onstop = () => { const file = new Blob(parts, { type: type.split(';')[0] }); file.postable = type.includes('mp4') && !/vp0?9|av01|opus/.test(recorder.mimeType); done(file); }; });
-    }
-    this.idle = false; this.draw(0); recorder?.start(1000);
+    const camera = film ? new Camera(this.canvas, out.stream) : null;
+    this.idle = false; this.draw(0); camera?.start();
     const zero = ctx.currentTime + 0.1;
     const sources = [...show.lines, ...show.drums].filter((l) => l.sound).map((l) => { const s = ctx.createBufferSource(); s.buffer = l.sound; s.connect(out); s.start(zero + l.start, l.from ?? 0, l.from === undefined ? undefined : l.end - l.start); return s; });
     const ended = await new Promise((done) => {
@@ -204,8 +196,9 @@ export class Stage {
     });
     this.halt = null;
     sources.forEach((s) => s.stop());
-    if (recorder) { recorder.stop(); const video = await filmed; return ended ? video : null; }
-    return null;
+    if (!camera) return null;
+    const video = await camera.stop();
+    return ended ? video : null;
   }
 
   /** Four pictures that tell the story: the title, the opening, the middle and the punchline. */
@@ -233,14 +226,6 @@ export class Stage {
 }
 
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
-
-/** Where the voice starts and stops, in seconds. The clips have quiet ends, which would ruin a quick reply. */
-function spoken(sound) {
-  const data = sound.getChannelData(0), loud = 0.02, margin = 0.06;
-  const first = data.findIndex((v) => Math.abs(v) > loud), last = data.findLastIndex((v) => Math.abs(v) > loud);
-  if (first < 0) return { from: 0, to: sound.duration };
-  return { from: Math.max(0, first / sound.sampleRate - margin), to: Math.min(sound.duration, last / sound.sampleRate + margin) };
-}
 
 /** How loud each thirtieth of a second is, from 0 to 1. Mouths follow this. */
 function loudness(sound, from, to) {
