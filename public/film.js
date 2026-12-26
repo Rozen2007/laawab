@@ -1,8 +1,8 @@
 // Plays a film made of a post: flat scenes that move in time with a voice. Every frame depends only on the time, so what you see is what is saved.
-import { Camera, spoken } from './camera.js';
+import { Camera, cues } from './camera.js';
 import { fitText, fitWord, H, loadFonts, other, render, W } from './paint.js';
 
-const LEAD = 0.2, GAP = 0.26, HOLD = 2.4; // seconds before the first word, between lines, and on the finished post
+const LEAD = 0.2, HOLD = 2.4; // seconds before the first word, and on the finished post
 const LEAVES = 0.38, MOVE = 0.55; // how long something takes to become its place in the next scene
 const TAKES = { cut: 0.001, rise: 0.42, slam: 0.16, wipe: 0.45, slide: 0.4, grow: 0.4 };
 const ease = (p) => 1 - (1 - Math.max(0, Math.min(1, p))) ** 4;
@@ -23,23 +23,24 @@ const lay = (scene) => scene.layers.flatMap((l, n) => Array.from({ length: l.cop
 export class Film {
   constructor(canvas) { canvas.width = W; canvas.height = H; this.canvas = canvas; this.g = canvas.getContext('2d'); }
 
-  /** Works out when everything happens. `audio` holds one clip for each line. */
+  /** Works out when everything happens. `audio` is one recording of all the lines. */
   async load({ scenes, lines, audio, fonts, photo }, ctx = (this.ctx ??= new AudioContext())) {
     this.stop();
     await loadFonts(fonts);
-    const clips = await Promise.all(audio.map((a) => ctx.decodeAudioData(Uint8Array.from(atob(a), (c) => c.charCodeAt(0)).buffer)));
-    let at = 0;
+    this.voice = await ctx.decodeAudioData(Uint8Array.from(atob(audio), (c) => c.charCodeAt(0)).buffer);
+    const said = cues(this.voice, lines.map((l) => l.say)), shift = LEAD - said[0].from;
+    this.from = said[0].from;
     this.photo = photo;
     this.scenes = scenes.map((scene, i) => {
-      const { from, to } = spoken(clips[i]), long = to - from, start = at, talk = start + (i ? GAP / 2 : LEAD), last = i === scenes.length - 1;
-      at = talk + long + (last ? HOLD : GAP / 2);
+      const { from, to, at: when } = said[i], last = i === scenes.length - 1, talk = from + shift, long = to - from;
+      const start = i ? (said[i - 1].to + from) / 2 + shift : 0, end = last ? to + shift + HOLD : (to + said[i + 1].from) / 2 + shift;
       const pieces = lay(scene), before = i ? lay(scenes[i - 1]) : [], words = lines[i].english.toLowerCase();
       const big = pieces.filter((p) => p.made && p.made.size >= 72).sort((a, b) => a.box.y - b.box.y);
       for (const p of pieces) {
         const { l } = p;
         const was = l.id && before.filter((b) => b.l.id === l.id);
         p.was = was?.length ? was[Math.min(p.copy, was.length - 1)] : null;
-        const heard = (what, otherwise) => { const n = what ? words.indexOf(what.toLowerCase()) : -1; return n > 0 ? talk + long * (n / words.length) - 0.06 : otherwise; };
+        const heard = (what, otherwise) => { const n = what ? words.indexOf(what.toLowerCase()) : -1; return n > 0 ? when(n / words.length) + shift - 0.06 : otherwise; };
         p.at = heard(l.on, start);
         p.gone = heard(l.off, Infinity); if (p.gone < p.at + 0.2) p.gone = Infinity;
         p.struck = l.strike ? Math.max(heard(l.strike, talk + long * 0.6), p.at + 0.4) + p.copy * 0.12 : Infinity;
@@ -61,12 +62,13 @@ export class Film {
         return x < 6 || y < 6 ? 0 : x * y / Math.min(a.box.w * a.box.h, b.box.w * b.box.h);
       };
       const upright = pieces.filter((p) => p.made && !p.l.turn).sort((a, b) => a.at - b.at || a.n - b.n);
-      // The main word doesn't wait for the end of the line, unless it takes the place of another.
-      const main = pieces.filter((p) => p.made && !p.l.off && p.l.copies === 1).sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)[0];
-      if (main && !last && !upright.some((p) => p !== main && share(p, main) > 0.2)) main.at = i ? Math.min(main.at, talk + long * 0.45) : 0;
+      // The main word doesn't wait for the end of the line. If words take turns in its place, that goes for the first of them.
+      const biggest = pieces.filter((p) => p.made && p.l.copies === 1).sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)[0];
+      const main = biggest && (upright.find((p) => p !== biggest && p.at <= biggest.at && share(p, biggest) > 0.2) ?? biggest);
+      if (main && !last) main.at = i ? Math.min(main.at, talk + long * 0.45) : 0;
       // Of two words in the same place, the first goes when the second comes.
       if (!last) upright.forEach((a, k) => upright.slice(k + 1).forEach((b) => {
-        if (share(a, b) < 0.2 || a.gone <= b.at + 0.1) return;
+        if (share(a, b) < 0.08 || a.gone <= b.at + 0.1) return;
         if (b.at < a.at + 0.3) b.at = a.at + 0.3;
         a.gone = b.at; a.leaves = 'cut';
       }));
@@ -82,15 +84,27 @@ export class Film {
         p.takes = p.enter === 'type' ? Math.max(0.2, Math.min(typing, last ? 1.1 : long)) : TAKES[p.enter];
         if (!i && p.at === 0) p.at = -1; // the first frame is what people see before they press play
       }
-      return { cut, ...scene, start, end: at, talk, clip: clips[i], from, long, pieces };
+      return { cut, ...scene, start, end, talk, long, pieces };
     });
-    this.length = at;
+    this.length = this.scenes.at(-1).end;
     this.draw(0);
+  }
+
+  /** Stretches in which nothing new happens, for whoever lays out the scenes. */
+  still() {
+    return this.scenes.slice(0, -1).flatMap((s, i) => {
+      const events = s.pieces.flatMap((p) => [Math.max(0, p.at) + (p.takes < 1 ? 0 : p.takes), p.gone, p.struck]).filter((t) => t > s.cut + 0.3 && t < s.end), times = [s.cut, ...events.sort((a, b) => a - b), s.end];
+      const gaps = times.slice(1).map((t, k) => t - times[k]), most = Math.max(...gaps);
+      return most > 2 ? [`Scene ${i + 1}: nothing moves for ${most.toFixed(1)} seconds. Let more happen, each on its own word: a word that arrives, goes, is struck out or is counted`] : [];
+    });
   }
 
   draw(t) {
     const { g } = this, scene = this.scenes.findLast((s) => t >= s.cut) ?? this.scenes[0];
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = scene.paper; g.fillRect(0, 0, W, H);
+    // A slow push in on one scene and back on the next, so that the page is never frozen. The finished post stands still.
+    const n = this.scenes.indexOf(scene), left = this.scenes.length - 1 - n, near = left > 0 ? (t - scene.cut) / (this.scenes[n + 1].cut - scene.cut) : 0, s = left > 0 ? 1 + 0.045 * (left % 2 ? 1 - near : near) : 1;
+    g.translate(W / 2, H / 2); g.scale(s, s); g.translate(-W / 2, -H / 2);
     for (const p of scene.pieces) if ((t >= p.at - 1e-6 || p.was) && t < p.gone + ((p.leaves ?? p.l.leave) === 'cut' ? 0 : LEAVES)) { g.save(); this.piece(p, t, scene); g.restore(); }
   }
 
@@ -152,7 +166,8 @@ export class Film {
 
   /** The voice, a soft thud where big words land, and a tick for everything that is counted. */
   sounds(ctx, out, zero = 0) {
-    const nodes = this.scenes.map((s) => { const n = ctx.createBufferSource(); n.buffer = s.clip; n.connect(out); n.start(zero + s.talk, s.from, s.long); return n; });
+    const voice = ctx.createBufferSource(), nodes = [voice];
+    voice.buffer = this.voice; voice.connect(out); voice.start(zero + LEAD, this.from);
     const note = (at, from, to, long, loud) => {
       const o = ctx.createOscillator(), v = ctx.createGain(); o.connect(v); v.connect(out);
       o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + long);

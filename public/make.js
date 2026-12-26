@@ -191,14 +191,19 @@ async function shoot() {
   const base = { ...story, lines, poster: from.poster, hasPhoto };
   const [first, { audio }] = await Promise.all([api('film/scenes', { ...base, ...(hasPhoto && withPhoto()) }), api('film/voice', { lines, language, voice })]);
   await loadFonts(first.fonts);
-  const seen = (made) => { const { canvas, faults } = board(made.scenes, photo?.full); return { ...made, canvas, faults: [...made.faults, ...faults] }; };
-  let best = seen(first);
+  const trial = new Film(document.createElement('canvas'));
+  const seen = async (made) => { // laid out, measured, and timed against the real voice
+    const { canvas, faults } = board(made.scenes, photo?.full);
+    await trial.load({ lines, audio, scenes: made.scenes, fonts: made.fonts, photo: photo?.full });
+    return { ...made, canvas, faults: [...made.faults, ...faults, ...trial.still()] };
+  };
+  let best = await seen(first);
   for (let i = 0; i < FIXES && (!i || best.faults.length); i++) {
     say('filmStatus', 'Watching it and fixing what’s off');
     try {
       const next = await api('film/scenes', { ...base, scenes: best.scenes.slice(0, -1), faults: best.faults, picture: jpeg(best.canvas) });
       await loadFonts(next.fonts);
-      const now = seen(next);
+      const now = await seen(next);
       if (now.faults.length <= best.faults.length) best = now;
     } catch { break; } // the film we have is still a film
   }

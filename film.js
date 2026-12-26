@@ -9,21 +9,35 @@ export const ENTRIES = ['cut', 'rise', 'slam', 'type', 'wipe', 'slide', 'grow'];
 const EXITS = ['cut', 'slide', 'fall'];
 /** Sarvam's Bulbul voices we offer, by what they sound like. */
 export const NARRATORS = {
-  dry: { is: 'Dry and calm, a man', voice: { speaker: 'rahul', pace: 1.02 } },
-  warm: { is: 'Warm and close, a woman', voice: { speaker: 'ishita', pace: 1.02 } },
-  bright: { is: 'Bright and quick, a woman', voice: { speaker: 'ritu', pace: 1.1 } },
-  deep: { is: 'Deep and serious, a man', voice: { speaker: 'ashutosh', pace: 0.98 } },
+  dry: { is: 'Dry and calm, a man', voice: { speaker: 'rahul', pace: 1.02, temperature: 0.4 } },
+  warm: { is: 'Warm and close, a woman', voice: { speaker: 'ishita', pace: 1.02, temperature: 0.4 } },
+  bright: { is: 'Bright and quick, a woman', voice: { speaker: 'ritu', pace: 1.06, temperature: 0.4 } },
+  deep: { is: 'Deep and serious, a man', voice: { speaker: 'ashutosh', pace: 0.98, temperature: 0.4 } },
 };
 export const LANGUAGES = {
   'en-IN': 'English', 'hi-IN': 'Hindi and English mixed', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati', 'kn-IN': 'Kannada', 'ml-IN': 'Malayalam',
   'mr-IN': 'Marathi', 'od-IN': 'Odia', 'pa-IN': 'Punjabi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu',
+};
+/** The letters each language is written in. Bulbul mispronounces words that are spelled out in English letters. */
+const LETTERS = {
+  'hi-IN': 'Devanagari', 'mr-IN': 'Devanagari', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati', 'kn-IN': 'Kannada', 'ml-IN': 'Malayalam', 'od-IN': 'Oriya', 'pa-IN': 'Gurmukhi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu',
+};
+/** What goes in the spoken column. */
+const spokenIn = (language) => (LETTERS[language] ? `the way a native speaker would really say it to a friend, in ${LANGUAGES[language]}, with correct grammar and gender, not translated word by word. Its words are in ${LETTERS[language]} letters, never spelled out in English letters${language === 'hi-IN' ? ' (मेरे app ने, not "mere app ne")' : ''}. Only names and words people really say in English stay in English letters` : 'exactly the same English line again');
+/** Refuses lines that a voice would stumble over. */
+const ROMAN = /\b(?:main|maine|mera|mere|meri|hai|hain|nahi|nahin|aur|phir|kiya|gaya|tha|thi|bhi|kya|ka|ki|ke|ko)\b/i;
+const sayable = (language) => (answer) => {
+  const lines = readLines(answer), own = LETTERS[language] && new RegExp(`\\p{Script=${LETTERS[language]}}`, 'gu');
+  if (!own) return lines.map((l) => ({ ...l, say: l.english }));
+  if (lines.some((l) => (l.say.match(own)?.length ?? 0) < l.say.replace(/[^\p{L}\p{M}]/gu, '').length * 0.3 || (language === 'hi-IN' && ROMAN.test(l.say)))) throw new Error('The spoken lines are not in their own letters.');
+  return lines;
 };
 const MOST = 6;
 
 /** Rows of "what is said in English | the same in the chosen language | what is on screen". */
 export function readLines(answer) {
   const lines = answer.split('\n').map((row) => row.replace(/\*\*/g, '').split('|').map((c) => c.trim())).map((c) => (c[0] === '' ? c.slice(1) : c))
-    .filter((c) => c.length >= 3 && !/^(?:english|[-: ]+)$/i.test(c[0])).map(([english, say, screen]) => ({ english: clean(english.replace(/^\W*\d+[.)]\s*/, ''), 200), say: clean(say, 200), screen: clean(screen, 300) })).filter((l) => l.english && l.say);
+    .filter((c) => c.length >= 3 && !/^(?:english|[-: ]+)$/i.test(c[0])).map(([english, say, screen]) => ({ english: clean(english.replace(/^\W*(?:line )?\d+[.):]\s*/i, ''), 200), say: clean(say, 200), screen: clean(screen.replace(/^screen: */i, ''), 300) })).filter((l) => l.english && l.say);
   if (lines.length < 3) throw new Error('The film came back too short.');
   if (lines.some((l) => l.english.split(' ').length > 22)) throw new Error('A line is too long to say.');
   return lines.length > MOST ? [...lines.slice(0, MOST - 1), lines.at(-1)] : lines;
@@ -37,27 +51,29 @@ export async function writeLines(input, idea, language) {
 - Line 1 stops somebody scrolling: the strangest true thing, stated flatly. Never a greeting, a question, or "so".
 - Every next line makes it worse or turns it. Leave out whatever can be left out.
 - The last line is said over the finished post. It does not read the post aloud: it is the dry afterthought that makes the post land. It is the funniest line, and it is short.
+- No line says again what an earlier line, or the post, already said. No line introduces or advertises what they built.
 - A stranger who does not code has to follow every line.
 - No dashes. Say "4:17" and other numbers the way people say them.
-- Use only what the builder told us. No new number, time, person, reply, feeling or result.
+- Use only what the builder told us. No new number, time, person, reply, feeling, reason or result. "That kept me going" or "it was all I needed" is a new fact if they never said it.
 - SCREEN is what is seen during that line. It is lettering that ACTS: one to four of the words that matter, or a number or a time from the story, and what happens to them as they are said. The words are the actors, so there are no pictures, icons or symbols of things. Ways to act: counted up one by one, repeated until it hurts, shrinking to nothing, falling over, shoved off the page by the next word, struck out by a thick line, stretched as long as the wait was, left alone on an empty page, a word swapped for its opposite. Choose what the line MEANS, use a different way for each line, and let one word stay on from one line into the next while its meaning changes.
 ${IGNORE}
 Answer with only one row for each line, in this format:
-the line in English | the same line as it is spoken, in ${LANGUAGES[language]}, in the native script of that language | SCREEN`;
+the line in English | the same line as it is spoken: ${spokenIn(language)} | SCREEN`;
   const given = `WHAT THE BUILDER TOLD US\n${facts(input)}\n\nTHE FINISHED POST\nBIG WORDS: ${idea.line}\nSMALL LINE: ${idea.small}\nLOOK: ${idea.form} ${idea.look}`;
-  const lines = await write(THINKERS, system, given, readLines, { effort: 'low', timeoutMs: 80_000 });
-  return write(JUDGES, `You are the script editor of a very short film. You get everything the builder told us and the lines. Return the lines, corrected:
-- Take out every number, time, person, reply or result they did not tell us. Irony, understatement and treating the app as if it had a will are fine.
+  const lines = await write(THINKERS, system, given, sayable(language), { effort: 'low', timeoutMs: 80_000 });
+  // English is checked by the quick model. Other languages need the better writer's ear.
+  return write(LETTERS[language] ? THINKERS : JUDGES, `You are the script editor of a very short film. You get everything the builder told us and the lines. Return the lines, corrected:
+- Go line by line and ask: which words of theirs is this from? Rewrite a line that says anything they did not: a number, a time, a person, a reply, a result, but also a feeling, a reason, or what it meant to them. "One yes was all it took" is such a line when they only said that one person answered. Irony about something they did say, and treating the app as if it had a will, are fine.
 - Each line is a natural spoken sentence, and follows from the one before it.
 - If a line is about something else that happened, and not about what is in the post, cut it.
-- If a line explains the joke or only repeats another line, cut it. Keep at least 4 lines and keep their order. If a line is right, copy it exactly.
-- The second column says the same as the first, naturally, in ${LANGUAGES[language]}, in its native script.
+- If a line explains the joke, advertises, or says again what another line said, replace it with something else they told us that belongs to the same moment. Keep at least 4 lines and keep their order. If a line is right, copy it exactly.
+- The second column is ${spokenIn(language)}. Read it aloud in your head, and rewrite whatever sounds translated.
 - The third column must not show a fact they did not tell us either.
 ${IGNORE}
-Answer with only the rows, in the same format: English | spoken | SCREEN`, `${given}\n\nLINES\n${lines.map((l) => `${l.english} | ${l.say} | ${l.screen}`).join('\n')}`, readLines, { ...QUICK, temperature: 0.2 }).catch(() => lines);
+Answer with only the rows, in the same format: English | spoken | SCREEN`, `${given}\n\nLINES\n${lines.map((l) => `${l.english} | ${l.say} | ${l.screen}`).join('\n')}`, sayable(language), { ...QUICK, temperature: 0.2 }).catch(() => lines);
 }
 
-const MOTION = `Every layer also says how it comes in:
+const MOTION = `Something changes on screen at least every second and a half while a line is spoken. A line of more than seven words needs three or more things that happen, each on its own word. Every layer also says how it comes in:
 - "on": the ONE word of that scene's English line at which it appears, copied from the line. The main word appears early in the line. Leave it out for what is there from the first moment.
 - "enter": ${ENTRIES.join(', ')}. cut: it is simply there. rise: the words come up from behind their own baseline. slam: big words land hard. type: words appear one after another as they are spoken. wipe: uncovered from left to right. slide: comes in from the nearest edge. grow: a shape grows from nothing.
 - "strike": a word of the line at which a thick bar goes through this lettering. Always use this to strike something out, never a line of your own.

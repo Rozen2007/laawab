@@ -180,13 +180,13 @@ const routes = {
     return { scenes: all, fonts, faults: [...scenes.flatMap((s, i) => inventedNumbers(s, given, { layers: scenes.flatMap((o) => o.layers) }).map((f) => `Scene ${i + 1}: ${f}`)), ...missing.map((f) => `The face ${f} did not load: use another`)] };
   },
 
-  /** The voice of a film, one clip for each line. */
+  /** The voice of a film, in one take: lines recorded one by one each came back in a slightly different pitch and mood. */
   async 'POST /api/film/voice'({ req }) {
     const input = await bodyJson(req), lines = linesOf(input.lines);
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     if (!Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
     spend('films', Number(process.env.DAILY_FILM_LIMIT || 100));
-    return { audio: await Promise.all(lines.map(({ say }) => speak(say, input.language, NARRATORS[input.voice].voice))) };
+    return { audio: await speak(lines.map(({ say }) => (/[.?!।…]$/.test(say) ? say : `${say}.`)).join('\n\n'), input.language, NARRATORS[input.voice].voice) };
   },
 
   async 'POST /api/posts'({ req }) {

@@ -10,6 +10,7 @@ process.env.SARVAM_API_KEY = 'test';
 const { server } = await import('../server.js');
 const store = await import('../store.js');
 const { hue, inventedNumbers, lookOf, looksLike, readIdeas } = await import('../designer.js');
+const { cues } = await import('../public/camera.js');
 const { cleanScene, lastScene, readLines, readScenes } = await import('../film.js');
 const { cleanPoster, readPoster } = await import('../poster.js');
 const { repoOf } = await import('../github.js');
@@ -138,8 +139,8 @@ test('writes, lays out, corrects and voices a film that ends on the post', async
   assert.equal((await (await post('/api/film/scenes', { ...base, scenes: film.scenes.slice(0, -1), faults: film.faults, picture: card })).json()).scenes.length, 3);
   assert.equal((await post('/api/film/scenes', { ...base, scenes: ['nope'], picture: card })).status, 400);
   const before = seen.length, { audio } = await (await post('/api/film/voice', { lines, language: 'hi-IN', voice: 'dry' })).json();
-  assert.deepEqual(audio, ['bXAz', 'bXAz', 'bXAz']);
-  assert.deepEqual(seen.slice(before).map((s) => [s.body.text, s.body.language_code, s.body.speaker])[1], ['एक bracket था।', 'hi-IN', 'rahul']);
+  assert.equal(audio, 'bXAz'); // one take for the whole film
+  assert.deepEqual(seen.slice(before).map((s) => [s.body.text, s.body.language_code, s.body.speaker]), [['मैं रात भर bug ढूँढता रहा।\n\nएक bracket था।\n\nबस एक।', 'hi-IN', 'rahul']]);
   assert.equal((await post('/api/film/voice', { lines, language: 'hi-IN', voice: 'toString' })).status, 400);
   assert.throws(() => readLines('a | b | c')); assert.throws(() => readScenes('{"scenes": []}', 1)); assert.throws(() => cleanScene({ layers: [] }));
 });
@@ -151,4 +152,16 @@ test('stops at the daily limit and never serves files outside public', async () 
   assert.equal((await fetch(`${base}/..%2fpackage.json`)).status, 404);
   assert.match(await (await fetch(`${base}/`)).text(), /Make it laawab/);
   for (const gone of ['/show', '/hall', '/api/hall']) assert.equal((await fetch(base + gone)).status, 404);
+});
+
+test('finds the lines in one recording by its pauses', () => {
+  // Said: "At 4:22," (0.9 s), "one person answered." (1.2 s), "Yes." (0.3 s), "Nobody else was awake." (1.4 s), with a pause after each.
+  const rate = 8000, data = new Float32Array(rate * 6), ends = [];
+  let at = 0.2;
+  for (const long of [0.9, 1.2, 0.3, 1.4]) { for (let i = Math.round(at * rate); i < (at + long) * rate; i++) data[i] = Math.sin(i) * 0.5; ends.push([at, at + long]); at += long + 0.35; }
+  const found = cues({ getChannelData: () => data, sampleRate: rate }, ['At 4:22, one person answered.', 'Yes.', 'Nobody else was awake.']);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.04, `${a} is not ${b}`);
+  near(found[0].from, ends[0][0]); near(found[0].to, ends[1][1]); near(found[1].from, ends[2][0]); near(found[2].from, ends[3][0]); near(found[2].to, ends[3][1]);
+  near(found[0].at(0.5), 1.6); // the middle of what is said, not of the pause
+  assert.equal(cues({ getChannelData: () => data, sampleRate: rate }, Array(9).fill('More lines than pauses.')).length, 9);
 });
