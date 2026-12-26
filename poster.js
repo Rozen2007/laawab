@@ -43,7 +43,7 @@ function layer(l, hasPhoto) {
 }
 
 /** One layer, from a model or already cleaned once, or null if it can't be drawn. */
-export const cleanLayer = (l, hasPhoto) => layer(l?.cut ? { ...l, font: l.cut.font, weight: l.cut.weight, wide: l.cut.wide, repeat: l } : l, hasPhoto);
+export const cleanLayer = (l, hasPhoto) => layer(l && { ...l, ...(l.cut && { font: l.cut.font, weight: l.cut.weight, wide: l.cut.wide }), repeat: l.repeat ?? l }, hasPhoto);
 
 /** Any list of layers, from a model or from a browser, made safe to draw. */
 export function cleanPoster(given, hasPhoto = false) {
