@@ -13,6 +13,8 @@ export async function loadFonts(fonts) {
 }
 
 export const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+/** A picture of a canvas for a model to look at. */
+export const jpeg = (from) => from.toDataURL('image/jpeg', 0.8).split(',')[1];
 const ruler = canvas(10, 10).getContext('2d');
 const tight = (size) => (size > 90 ? -0.03 : size > 56 ? -0.015 : 0) * size;
 const latin = (text) => !/[^\u0000-\u024f\u2000-\u22ff]/.test(text); // joined scripts break when letters are pushed together
