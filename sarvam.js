@@ -37,6 +37,16 @@ export async function speak(text, language, voice) {
   return out.audios[0];
 }
 
+/** Mayura: translation, the way people talk. It takes at most 1,000 characters at a time. Verbs that change with the speaker's gender follow `gender`, if the person gave one. */
+export async function translate(text, language, gender) {
+  const out = await call('/translate', json({ input: text, model: 'mayura:v1', source_language_code: 'auto', target_language_code: language, mode: 'modern-colloquial', numerals_format: 'international', ...(gender && { speaker_gender: gender }) }));
+  if (!out.translated_text?.trim()) throw new Error('Mayura sent back nothing.');
+  return out.translated_text.trim();
+}
+
+/** Prism: answers typed questions about `state` with probabilities, and writes nothing. */
+export const decide = async (state, questions) => (await call('/v2/systemone', json({ model: 'sarvam-prism', state, questions }), 15_000)).answers;
+
 /** Speaks in the voice of a short recording. The recording is sent along and not saved as a voice. Returns base64 MP3. */
 export async function speakLike(wav, text, language) {
   const form = new FormData();

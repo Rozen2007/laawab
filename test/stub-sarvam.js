@@ -57,7 +57,10 @@ export async function startStub(audio) {
     const words = (typeof found === 'function' ? found(body.messages[1].content) : found)
       ?? (body.messages?.[0].content.includes('[LINKEDIN]') ? `[X]\n${drafts.x}\n[LINKEDIN]\n${drafts.linkedin}` : 'no idea');
     const out = req.url === '/speech-to-text' ? { transcript: heard.text || 'Raat teen baje tak bug mila hi nahin, phir dekha bracket band nahin tha.', language_code: 'hi-IN' }
-      : req.url === '/voices/clone' ? { audio_b64: audio } : req.url === '/text-to-speech' ? { audios: [audio] } : { choices: [{ message: { content: words } }] };
+      : req.url === '/voices/clone' ? { audio_b64: audio }
+      : req.url === '/text-to-speech' ? { audios: [audio] }
+      : req.url === '/translate' ? { translated_text: `[${body.target_language_code}] ${body.input}` }
+      : req.url === '/v2/systemone' ? { answers: Object.fromEntries(Object.entries(body.questions).map(([id, q]) => [id, q.type === 'score' ? { type: 'score', score: /Line 1/.test(JSON.stringify(q)) ? 4 : 1 } : { type: 'noul', noul: /everywhere else/.test(JSON.stringify(q)) ? 0.97 : 0.4 }])) } : { choices: [{ message: { content: words } }] };
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(out));
   });

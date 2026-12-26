@@ -1,5 +1,5 @@
 // Writes the captions that go with a post, and checks them against what the builder said.
-import { write } from './sarvam.js';
+import { decide, translate, write } from './sarvam.js';
 
 const CHECKERS = ['glm5.3-flash', 'gemma4'];
 const WRITERS = ['glm5.3-flash', 'deepseekv4.1-flash-1017', 'gemma4'];
@@ -56,12 +56,65 @@ the post for LinkedIn, in short paragraphs with a blank line between them. As lo
     return { x: `${x}\n\n${X_TAGS}`, linkedin: `${linkedin}\n\n${LINKEDIN_TAGS}` };
   });
   const first = await draft([]);
-  const problems = await untrue(material, first).catch(() => null);
+  const problems = await doubts(material, first);
   if (!problems?.length) return { ...first, doubts: [], checked: Boolean(problems) };
   const second = await draft(problems).catch(() => null);
   if (!second) return { ...first, doubts: problems, checked: true };
-  const left = await untrue(material, second).catch(() => null);
+  const left = await doubts(material, second);
   return { ...second, doubts: left ?? [], checked: Boolean(left) };
+}
+
+/** Two readers check every draft: a model that says why, and Prism, which says how sure it is. Null if neither could. */
+async function doubts(material, posts) {
+  const [said, scored] = await Promise.all([untrue(material, posts), unsaid(material, posts)].map((check) => check.catch((err) => { console.error(`caption check: ${err.message}`); return null; })));
+  if (!said && !scored) return null;
+  const found = said ?? [];
+  return [...found, ...(scored ?? []).filter((s) => !found.some((f) => alike(f, s))).map((s) => clean(`${s} (I can’t find this in your story.)`, 220))].slice(0, 6);
+}
+const plainWords = (s) => new Set(s.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
+/** Whether a doubt, which quotes a few words and gives a reason, is already about this sentence. */
+const alike = (doubt, sentence) => { const quoted = [...plainWords(doubt.split(':')[0])], all = plainWords(sentence); return quoted.filter((w) => all.has(w)).length >= quoted.length * 0.7; };
+
+/** The sentences of both posts, without our tags. */
+export const sentences = ({ x, linkedin }) => [...new Set(`${x}\n${linkedin}`.replace(/(^|\s)[#@][\p{L}\p{N}_]+/gu, '$1').split(/(?<=[.!?।…])\s+|\n+/).map((s) => s.trim()).filter((s) => /\p{L}.*\s/u.test(s)))].slice(0, 30);
+/** How sure Prism must be before the person hears about it. Lower would flag jokes. */
+const SURE = 0.85;
+/** The sentences that Prism is sure nobody told us. */
+async function unsaid(material, posts) {
+  const list = sentences(posts);
+  const answers = await decide({ ...material, my_old_posts: undefined }, Object.fromEntries(list.map((sentence, i) => [`s${i}`, {
+    type: 'noul', instructions: { task: 'The state is everything a builder told us. The sentence is from a post written for them. Does the sentence claim a new fact?', sentence },
+    criteria: { true: 'It states an event, number, person, place, result, feeling or lesson that they did not say and that does not follow from what they said.', false: 'They said it, it follows from what they said, or it is a joke or an opinion about something they said.' },
+  }])));
+  return list.filter((_, i) => answers[`s${i}`]?.noul >= SURE);
+}
+
+/** The languages Mayura can turn a caption into. */
+export const CAPTION_LANGUAGES = {
+  'hi-IN': 'Hindi', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati', 'kn-IN': 'Kannada', 'ml-IN': 'Malayalam', 'mr-IN': 'Marathi', 'od-IN': 'Odia', 'pa-IN': 'Punjabi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu', 'en-IN': 'English',
+};
+const MAYURA_MOST = 1000;
+/** A paragraph in pieces that Mayura takes, cut between sentences, or between words if a sentence is too long. */
+export function pieces(text, most = MAYURA_MOST) {
+  const out = [];
+  let rest = text.trim();
+  while (rest.length > most) {
+    const part = rest.slice(0, most + 1), end = Math.max(...[...part.matchAll(/[.!?।…]\s/g)].map((m) => m.index + 1), 0) || part.lastIndexOf(' ');
+    out.push(rest.slice(0, end > 0 ? end : most).trim());
+    rest = rest.slice(end > 0 ? end : most).trim();
+  }
+  return rest ? [...out, rest] : out;
+}
+const digits = (s) => (s.match(/\d+/g) ?? []).sort().join(' ');
+/** Both captions in another language, paragraph by paragraph, with their tags left alone. Says which numbers went missing on the way. */
+export async function translatePosts({ x, linkedin }, language, gender) {
+  const one = async (post) => {
+    const [, body, tags] = /^([\s\S]*?)((?:\s*[#@][\p{L}\p{N}_]+)*)\s*$/u.exec(post);
+    const parts = await Promise.all(body.split(/\n\s*\n/).filter((p) => p.trim()).map(async (p) => (await Promise.all(pieces(p).map((piece) => translate(piece, language, gender)))).join(' ')));
+    return { text: [...parts, tags.trim()].filter(Boolean).join('\n\n'), same: digits(body) === digits(parts.join(' ')) };
+  };
+  const [forX, forLinkedin] = await Promise.all([one(x), one(linkedin)]);
+  return { x: forX.text, linkedin: forLinkedin.text, numbersKept: forX.same && forLinkedin.same };
 }
 
 /** What the posts claim that the person never said. A second model reads them, because the writer trusts its own words. */

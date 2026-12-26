@@ -1,7 +1,7 @@
 // Finds one sharp idea in one person's own moment, lays it out as a poster, and keeps it unlike the ones Laawab made before.
 import { FACES } from './fonts.js';
 import { readPoster, wordsIn } from './poster.js';
-import { write } from './sarvam.js';
+import { decide, write } from './sarvam.js';
 import { clean } from './writer.js';
 
 export const THINKERS = ['glm5.3', 'glm5.3-flash'];
@@ -129,6 +129,24 @@ Answer with one row for each idea, best first: letter | a score from 1 to 10 for
   return rows.sort((a, b) => b.score - a.score).map((r) => ({ ...r.idea, score: r.score }));
 }, { ...QUICK, temperature: 0.2, picture: input.photo });
 
+const CLEAR = ['A stranger would not understand it, or it says nothing', 'It takes explaining', 'It is clear, but anybody could have posted it', 'It is clear, and only this person could have posted it', 'It is clear at once, only this person could have posted it, and the surprise makes you stop'];
+/** Prism's score for each idea, on the editor's scale. Words only: it can't see a screenshot. */
+async function weigh(input, ideas) {
+  const answers = await decide({ what_they_told_us: facts(input) }, Object.fromEntries(ideas.map((i, n) => [LETTERS[n], {
+    type: 'score', instructions: { task: 'Judge this idea for one social post about what the builder told us, as a stranger scrolling on a phone.', big_words: i.line, small_line: i.small, layout: i.form }, criteria: CLEAR,
+  }])));
+  return ideas.map((_, n) => 1 + (answers[LETTERS[n]].score * 8) / (CLEAR.length - 1));
+}
+/** The editor's order and Prism's scores, half and half. Either one alone is enough. */
+async function order(input, ideas) {
+  const [edited, scores] = await Promise.all([rank(input, ideas), weigh(input, ideas)].map((judge) => judge.catch((err) => { console.error(`judging ideas: ${err.message}`); return null; })));
+  if (!scores) return edited ?? ideas;
+  return (edited ?? ideas).map((i) => {
+    const mine = scores[ideas.findIndex((x) => x.line === i.line && x.form === i.form)];
+    return { ...i, score: i.score === undefined ? mine : (i.score + mine) / 2 };
+  }).sort((a, b) => b.score - a.score);
+}
+
 /** Checks the words of each idea against what we were told, and repairs the small line where it can. An idea whose big words are untrue is lost. */
 const checkFacts = (input, ideas) => write(JUDGES, `You check facts for a studio with a dry sense of humour. You get everything a builder told us${input.photo ? ', the picture they added,' : ''} and the words of some social posts about it: the big words, then the small line.
 Wordplay, irony, understatement, treating the app as if it had a will, and plain consequences of what they told us are all fine. That is the job. What is not fine is a new FACT: a number, a time, a duration, a quote, a reply, a person, a place, a result, or a current state that they did not tell us, or two separate events mixed into one.
@@ -197,7 +215,7 @@ export async function findIdeas(input, used) {
     if (!drafts.length) continue;
     const all = await checkFacts(input, drafts).catch(() => drafts);
     if (!all.length) continue;
-    const [best, close] = await Promise.all([rank(input, all).catch(() => all), tooClose(all, [...STUDIO, ...used, ...fresh.map((i) => i.kind)]).catch(() => all.map(() => false))]);
+    const [best, close] = await Promise.all([order(input, all), tooClose(all, [...STUDIO, ...used, ...fresh.map((i) => i.kind)]).catch(() => all.map(() => false))]);
     if (process.env.DEBUG_IDEAS) console.error(`round ${round}: ${drafts.length} drafted, ${all.length} true, ${best.length} ranked, ${close.filter(Boolean).length} close`);
     const ranked = best.map((i) => ({ ...i, close: close[all.findIndex((x) => x.line === i.line && x.form === i.form)] }));
     if (!last.length) last = ranked;

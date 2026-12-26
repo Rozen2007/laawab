@@ -7,13 +7,20 @@ import { clean } from './writer.js';
 /** How a layer can come in. public/film.js knows how to draw each of them. */
 export const ENTRIES = ['cut', 'rise', 'slam', 'type', 'wipe', 'slide', 'grow'];
 const EXITS = ['cut', 'slide', 'fall'];
-/** Sarvam's Bulbul voices we offer, by what they sound like. */
+/**
+ * Sarvam's Bulbul voices we offer, by what they sound like. `flash` is the nearest voice of Bulbul v4 Flash, which has other voices for each language.
+ * BULBUL=v4-flash turns those on. Languages without one stay on v3.
+ */
 export const NARRATORS = {
-  dry: { is: 'Dry and calm, a man', voice: { speaker: 'rahul', pace: 1.02, temperature: 0.4 } },
-  warm: { is: 'Warm and close, a woman', voice: { speaker: 'ishita', pace: 1.02, temperature: 0.4 } },
-  bright: { is: 'Bright and quick, a woman', voice: { speaker: 'ritu', pace: 1.06, temperature: 0.4 } },
-  deep: { is: 'Deep and serious, a man', voice: { speaker: 'ashutosh', pace: 0.98, temperature: 0.4 } },
+  dry: { is: 'Dry and calm, a man', voice: { speaker: 'rahul', pace: 1.02, temperature: 0.4 }, flash: { 'en-IN': 'dev_en_conversational', 'hi-IN': 'rahul_hi_conversational' } },
+  warm: { is: 'Warm and close, a woman', voice: { speaker: 'ishita', pace: 1.02, temperature: 0.4 }, flash: { 'en-IN': 'neha_en_latenight', 'hi-IN': 'roopa_hi_companion' } },
+  bright: { is: 'Bright and quick, a woman', voice: { speaker: 'ritu', pace: 1.06, temperature: 0.4 }, flash: { 'en-IN': 'simran_en_sales', 'hi-IN': 'ritu_hi_customer' } },
+  deep: { is: 'Deep and serious, a man', voice: { speaker: 'ashutosh', pace: 0.98, temperature: 0.4 }, flash: { 'en-IN': 'varun_en_suspense', 'hi-IN': 'ratan_hi_documentary' } },
 };
+export function voiceFor(narrator, language, bulbul = process.env.BULBUL) {
+  const { voice, flash } = NARRATORS[narrator];
+  return bulbul === 'v4-flash' && flash[language] ? { ...voice, model: 'bulbul:v4-flash', speaker: flash[language] } : voice;
+}
 export const LANGUAGES = {
   'en-IN': 'English', 'hi-IN': 'Hindi and English mixed', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati', 'kn-IN': 'Kannada', 'ml-IN': 'Malayalam',
   'mr-IN': 'Marathi', 'od-IN': 'Odia', 'pa-IN': 'Punjabi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu',

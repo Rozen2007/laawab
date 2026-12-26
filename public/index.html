@@ -113,6 +113,20 @@
     <label>For LinkedIn<textarea id="linkedin" rows="10"></textarea></label>
     <div class="row"><button id="copyLinkedin" class="quiet">Copy</button><a class="button quiet" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener">Open LinkedIn</a></div>
     <p class="status" id="copyStatus" role="status"></p>
+    <h3>In another language too</h3>
+    <div class="pair"><label>Language<select id="otherLanguage"></select></label>
+      <label>Speaks as<select id="gender"><option value="">Not said</option><option value="Female">A woman</option><option value="Male">A man</option></select></label></div>
+    <p class="status">In languages such as Hindi, “I went” is different for a man and a woman.</p>
+    <button id="translate" class="quiet">Translate both captions</button>
+    <p class="status" id="translateStatus" role="status"></p>
+    <div id="translated" hidden>
+      <label>For X<textarea id="x2" rows="5"></textarea></label>
+      <p class="status" id="x2Count"></p>
+      <div class="row"><button id="copyX2" class="quiet">Copy</button><a id="openX2" class="button quiet" target="_blank" rel="noopener">Open X with this text</a></div>
+      <label>For LinkedIn<textarea id="linkedin2" rows="10"></textarea></label>
+      <div class="row"><button id="copyLinkedin2" class="quiet">Copy</button></div>
+      <p class="status" id="copy2Status" role="status"></p>
+    </div>
       </div>
     </div>
   </section>

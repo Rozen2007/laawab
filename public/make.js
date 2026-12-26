@@ -308,22 +308,31 @@ press('deckPictures', 'deckSaved', async () => {
 async function draft() {
   say('draftStatus', 'Writing your caption');
   const posts = await api('posts', { ...material(), picture: `${chosen.idea.line}. ${chosen.idea.small} ${chosen.idea.form}`.slice(0, 600), postLanguage: $('postLanguage').value, samples: $('samples').value });
-  $('linkedin').value = posts.linkedin; $('x').value = posts.x; $('x').oninput();
+  $('linkedin').value = posts.linkedin; $('x').value = posts.x; $('x').oninput(); $('translated').hidden = true; say('translateStatus', '');
   say('draftStatus', posts.doubts.length ? `You may not have said this. ${posts.doubts.join(' ')}` : posts.checked ? 'Checked against your story. Read it once yourself before you post.' : 'I couldn’t check this against your story. Read every fact before you post.', posts.doubts.length > 0);
 }
 press('draft', 'draftStatus', draft);
-$('x').oninput = () => {
-  const n = [...$('x').value].length;
-  $('openX').href = `https://x.com/intent/post?text=${encodeURIComponent($('x').value)}`;
-  say('xCount', `${n} of 280 characters`, n > 280);
+press('translate', 'translateStatus', async () => {
+  if (!$('x').value.trim() || !$('linkedin').value.trim()) return say('translateStatus', 'There is no caption to translate yet.', true);
+  const language = $('otherLanguage').value, name = $('otherLanguage').selectedOptions[0].text;
+  say('translateStatus', `Translating into ${name}`);
+  const posts = await api('posts/translate', { x: $('x').value, linkedin: $('linkedin').value, language, gender: $('gender').value });
+  $('x2').value = posts.x; $('linkedin2').value = posts.linkedin; $('x2').lang = $('linkedin2').lang = language; $('x2').oninput();
+  $('translated').hidden = false;
+  say('translateStatus', posts.numbersKept ? `Here it is in ${name}. If you can’t read it, ask somebody who can before you post it.` : `A number changed on the way into ${name}. Compare it with your caption before you post it.`, !posts.numbersKept);
+});
+for (const [box, link, count] of [['x', 'openX', 'xCount'], ['x2', 'openX2', 'x2Count']]) $(box).oninput = () => {
+  const n = [...$(box).value].length;
+  $(link).href = `https://x.com/intent/post?text=${encodeURIComponent($(box).value)}`;
+  say(count, `${n} of 280 characters`, n > 280);
 };
-for (const [button, from] of [['copyX', 'x'], ['copyLinkedin', 'linkedin']]) press(button, 'copyStatus', async () => { await navigator.clipboard.writeText($(from).value); say('copyStatus', 'Copied.'); });
+for (const [button, from, status] of [['copyX', 'x', 'copyStatus'], ['copyLinkedin', 'linkedin', 'copyStatus'], ['copyX2', 'x2', 'copy2Status'], ['copyLinkedin2', 'linkedin2', 'copy2Status']]) press(button, status, async () => { await navigator.clipboard.writeText($(from).value); say(status, 'Copied.'); });
 
 listenTo('mic', 'micStatus', 'story'); listenTo('mic2', 'mic2Status', 'answer'); listenTo('mic3', 'mic3Status', 'wish');
 readCommits();
 const hello = await api('hello').catch(() => null);
 $('offline').hidden = Boolean(hello?.live);
-for (const [id, list] of [['filmLanguage', hello?.languages], ['filmVoice', hello?.narrators]]) for (const [value, name] of Object.entries(list ?? {})) $(id).add(new Option(name, value));
+for (const [id, list] of [['filmLanguage', hello?.languages], ['filmVoice', hello?.narrators], ['otherLanguage', hello?.captionLanguages]]) for (const [value, name] of Object.entries(list ?? {})) $(id).add(new Option(name, value));
 $('filmVoice').add(new Option('My own voice', 'mine'));
 $('filmVoice').onchange = () => { $('mineBox').hidden = $('filmVoice').value !== 'mine'; };
 $('passage').onchange = () => { $('reading').textContent = hello?.passages?.[$('passage').value] ?? ''; };

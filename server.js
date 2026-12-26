@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { askOne, design, findIdeas, inventedNumbers, looksLike, lookOf, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
 import { drawSlides, dropStrays, fixSlides, lostWords, writeSlides } from './carousel.js';
-import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, writeLines } from './film.js';
+import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, voiceFor, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
 import { addressOf, use } from './limits.js';
@@ -12,7 +12,7 @@ import { agreed, PASSAGES, prove, proven, seconds } from './own-voice.js';
 import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
 import { isOurWav } from './wav.js';
-import { hearTone, POST_LANGUAGES, writePosts } from './writer.js';
+import { CAPTION_LANGUAGES, hearTone, POST_LANGUAGES, translatePosts, writePosts } from './writer.js';
 
 const MAX_BODY = 1_000_000; // about 31 seconds of speech, or a picture with its code; Saaras takes up to 30 seconds per request
 const MAX_CARD = 600_000;
@@ -93,7 +93,7 @@ function linesOf(given) {
 
 const routes = {
   'GET /api/hello': async ({ req }) => ({ live: Boolean(process.env.SARVAM_API_KEY), counted: Boolean(process.env.VISITOR_HEADER && req.headers[process.env.VISITOR_HEADER.toLowerCase()]), // whether each visitor has their own limit
-    languages: LANGUAGES, passages: PASSAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
+    languages: LANGUAGES, captionLanguages: CAPTION_LANGUAGES, passages: PASSAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
 
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);
@@ -207,7 +207,7 @@ const routes = {
     spend(req, 'films');
     const script = lines.map(({ say }) => (/[.?!।…]$/.test(say) ? say : `${say}.`)).join('\n\n');
     if (mine && script.length > 1000) throw new HttpError(400, 'That is too much to say in your voice. Make some lines shorter.');
-    return { audio: mine ? await speakLike(mine, script, input.language) : await speak(script, input.language, NARRATORS[input.voice].voice) };
+    return { audio: mine ? await speakLike(mine, script, input.language) : await speak(script, input.language, voiceFor(input.voice, input.language)) };
   },
 
   /** What the slides after the post say. None, if the story is a single moment. */
@@ -241,6 +241,16 @@ const routes = {
     const picture = text(input.picture, 600);
     spend(req, 'calls');
     return writePosts({ ...given, picture, story: [given.story, given.answer, given.shown && `(My screenshot shows: ${given.shown})`].filter(Boolean).join('\n'), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
+  },
+
+  /** The captions as they stand on the page, in another language. */
+  async 'POST /api/posts/translate'({ req }) {
+    const input = await bodyJson(req), x = text(input.x, 1000), linkedin = text(input.linkedin, 4000);
+    if (!x || !linkedin) throw new HttpError(400, 'There is no caption to translate yet.');
+    if (!Object.hasOwn(CAPTION_LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
+    if (input.gender && !['Male', 'Female'].includes(input.gender)) throw new HttpError(400, 'Please pick how the caption speaks.');
+    spend(req, 'calls');
+    return translatePosts({ x, linkedin }, input.language, input.gender);
   },
 
   async 'POST /api/commits'({ req }) {

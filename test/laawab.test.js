@@ -15,6 +15,8 @@ const { cues } = await import('../public/camera.js');
 const { cleanScene, lastScene, readLines, readScenes } = await import('../film.js');
 const { lostWords, readSlides } = await import('../carousel.js');
 const { cleanPoster, readPoster } = await import('../poster.js');
+const { voiceFor } = await import('../film.js');
+const { pieces, sentences } = await import('../writer.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
@@ -216,4 +218,31 @@ test('finds the lines in one recording by its pauses', () => {
   near(found[0].from, ends[0][0]); near(found[0].to, ends[1][1]); near(found[1].from, ends[2][0]); near(found[2].from, ends[3][0]); near(found[2].to, ends[3][1]);
   near(found[0].at(0.5), 1.6); // the middle of what is said, not of the pause
   assert.equal(cues({ getChannelData: () => data, sampleRate: rate }, Array(9).fill('More lines than pauses.')).length, 9);
+});
+
+test('translates both captions with Mayura, in pieces it accepts, and leaves the tags alone', async () => {
+  const long = 'One line of the story, told again. '.repeat(45).trim(), from = seen.length;
+  const out = await (await post('/api/posts/translate', { x: 'It took 3 hours.\n\n@SarvamAI #Year', linkedin: `${long}\n\nIt works now.\n\n#SarvamAI`, language: 'ta-IN', gender: 'Female' })).json();
+  const sent = seen.slice(from).filter((s) => s.path === '/translate').map((s) => s.body);
+  assert.equal(out.x, '[ta-IN] It took 3 hours.\n\n@SarvamAI #Year');
+  assert.match(out.linkedin, /\n\n\[ta-IN\] It works now\.\n\n#SarvamAI$/);
+  assert.equal(out.numbersKept, true);
+  assert.ok(sent.length === 4 && sent.every((b) => b.input.length <= 1000 && b.model === 'mayura:v1' && b.speaker_gender === 'Female' && !/[#@]/.test(b.input)));
+  assert.equal(pieces(long).join(' '), long);
+  assert.equal(pieces('x'.repeat(2100)).length, 3);
+  for (const bad of [{ language: 'toString' }, { language: 'ta-IN', gender: 'x' }, { language: 'ta-IN', x: '' }]) assert.equal((await post('/api/posts/translate', { x: 'a', linkedin: 'b', ...bad })).status, 400);
+});
+
+test('Prism reads each sentence of a caption and helps to rank the ideas', async () => {
+  assert.deepEqual(sentences({ x: 'It broke at 3 am. I slept.\n\n@SarvamAI', linkedin: 'It broke at 3 am.\n\nThen it worked! Ha.' }), ['It broke at 3 am.', 'I slept.', 'Then it worked!']);
+  const posts = await (await post('/api/posts', { ...story, postLanguage: 'en' })).json();
+  assert.equal(posts.doubts.length, 1);
+  assert.match(posts.doubts[0], /everywhere else first/);
+  const asked = seen.filter((s) => s.path === '/v2/systemone').map((s) => s.body);
+  assert.ok(asked.every((b) => b.model === 'sarvam-prism') && asked.some((b) => b.questions.A?.type === 'score') && asked.some((b) => b.questions.s0?.type === 'noul'));
+});
+
+test('uses Bulbul v4 Flash only when asked, and only where it has a voice for the language', () => {
+  assert.equal(voiceFor('dry', 'en-IN', '').speaker, 'rahul');
+  assert.deepEqual([voiceFor('dry', 'hi-IN', 'v4-flash').model, voiceFor('dry', 'ta-IN', 'v4-flash').model], ['bulbul:v4-flash', undefined]);
 });
