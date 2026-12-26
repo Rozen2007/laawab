@@ -12,7 +12,25 @@ The name is *bawaal*, which means chaos, read backwards. It also sounds like *la
 
 Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 
-> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions, and so does a short film of it with a voice. New the same day: it writes the way you talk, and it turns a story with steps into a carousel.
+> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions, and so does a short film of it with a voice. New the same day: it writes the way you talk, turns a story with steps into a carousel, translates your captions, and can speak a film in your own voice. The last two have not run with the real models yet.
+
+## Built with Sarvam AI
+
+Every model in Laawab runs on Sarvam AI. No other AI provider is used.
+
+| Sarvam product | What it does in Laawab | Code | Run with the real API |
+|---|---|---|---|
+| **Saaras v4**, speech to text | You tell your story, answer the question and ask for changes by talking, in your own mix of languages | `sarvam.js`, `listen` | Yes |
+| **Bulbul v3**, text to speech | Speaks the films, in English, Hindi and nine more Indian languages | `sarvam.js`, `speak` | Yes |
+| **Token Factory**: GLM 5.3 | Finds the ideas, lays out the posts, writes the film and its scenes, lays out the slides | `designer.js`, `film.js`, `carousel.js` | Yes |
+| **Token Factory**: GLM 5.3 Flash | Asks the question, reads your screenshot, finds the names in it, checks facts, looks at finished posts and corrects them, hears how you talk, writes and checks the captions | `designer.js`, `writer.js` | Yes |
+| **Token Factory**: DeepSeek V4.1 Flash, Gemma 4 | Step in when another model does not answer | `writer.js`, `designer.js` | Yes |
+| **Sarvam Prism**, Decisions API | Scores the ideas next to the editor, and flags sentences in a caption that you never said | `designer.js`, `weigh`, `writer.js`, `unsaid` | Not yet |
+| **Mayura**, translation | Turns your captions into ten Indian languages or English | `sarvam.js`, `translate`, `writer.js`, `translatePosts` | Not yet |
+| **Voice cloning**, which Sarvam also offers in Content Studio | Speaks a film in your own voice, after you read out that you agree | `sarvam.js`, `speakLike`, `own-voice.js` | Not yet |
+| **Bulbul v4 Flash**, text to speech | On trial for English and Hindi films. Off unless `BULBUL=v4-flash` is set | `film.js`, `voiceFor` | Not yet |
+
+"Not yet" means that the code is written and tested against a stand-in, and that the real model has not answered it yet.
 
 ## How you use it
 
@@ -57,12 +75,16 @@ flowchart LR
         DESIGN["Question, ideas, fact check, similarity check,<br/>layout and review<br/>designer.js"]
         SLIDES["The slides of a carousel<br/>carousel.js"]
         SCRIPT["What is said and what is seen,<br/>scene by scene<br/>film.js"]
+        OWN["Did this person agree?<br/>own-voice.js"]
         POSTER["What a post may contain<br/>poster.js"]
     end
     subgraph sarvam["Sarvam AI"]
         STT["Saaras v4<br/>speech to text"]
         LLM["Token Factory<br/>GLM 5.3, GLM 5.3 Flash,<br/>DeepSeek V4.1 Flash, Gemma 4"]
-        TTS["Bulbul v3<br/>text to speech"]
+        TTS["Bulbul v3 and v4 Flash<br/>text to speech"]
+        CLONE["Voice cloning<br/>your own voice"]
+        MAYURA["Mayura<br/>translation"]
+        PRISM["Prism<br/>scores and checks"]
     end
     PAST[("Disk<br/>one line per kind of post used<br/>store.js")]
     FONTS["Google Fonts<br/>fonts.js"]
@@ -85,11 +107,15 @@ flowchart LR
     API --> SLIDES --> SARV
     SLIDES --> POSTER
     SARV --> TTS
+    SARV --> CLONE
+    SARV --> MAYURA
+    SARV --> PRISM
+    API --> OWN
     API --> PAST
     API --> FONTS
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
-    class UI,COVER,FILM,SCRIPT,SLIDES,TTS,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
+    class UI,COVER,FILM,SCRIPT,SLIDES,TTS,CLONE,MAYURA,PRISM,OWN,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
 ```
 
 The Sarvam key stays on the server and is never sent to the browser.
@@ -122,6 +148,8 @@ Press "Make the film" and your post gets a story: a voice tells what happened in
 4. The browser measures the scenes, a model that can see corrects them, and code clears up what is still unreadable.
 5. Change what is said, record it again, and save the video.
 
+Or choose "My own voice". You read a short text aloud that says you agree, Saaras checks that those words were spoken, and Sarvam's voice cloning speaks the film like you. The recording goes along with each film and is not saved as a voice. It stays in your page until you close it.
+
 ## The way you talk
 
 Before it writes anything, a model listens to how you told the story, and to a few of your old posts if you add them: which languages you mix, how long your sentences are, what you do when something goes wrong. You see the result as a few sentences ("You state things precisely, then undercut them"), and you can change them. Everything written in your name follows them: the words on the post, the film, the slides and the captions. The fact check never sees them, so nothing in them can pass for a fact.
@@ -133,17 +161,6 @@ If your story has steps, "Make the carousel" adds three to five slides after you
 1. A model writes what each slide says, and a second one takes out what you never said.
 2. A model lays the slides out as one piece of work in your post's typefaces and colours, with lettering only. Code takes out stray words and shapes, and reports words that are missing or out of order. A model that can see corrects them.
 3. Change it by typing, then save it as a PDF, which is what LinkedIn takes, or as pictures for X. The PDF is made in your browser (`pdf.js`).
-
-## Sarvam models
-
-| Model | What it does here | Code |
-|---|---|---|
-| Saaras v4 | Turns the spoken story into text | `sarvam.js`, `listen` |
-| Bulbul v3 | Speaks the film | `sarvam.js`, `speak` |
-| GLM 5.3 (Token Factory) | Finds the ideas and lays out the posts, writes the film and its scenes, and the slides | `designer.js`, `findIdeas`, `design`, `film.js`, `carousel.js` |
-| GLM 5.3 Flash (Token Factory) | Asks the question, reads your screenshot, finds the names in it, checks facts, spots ideas that are too alike, looks at finished posts and corrects them | `designer.js`, `askOne`, `nameMarks`, `checkFacts`, `review`, `redesign` |
-| GLM 5.3 Flash (Token Factory), with DeepSeek V4.1 Flash and Gemma 4 as understudies | Hears how you talk (without DeepSeek), writes the captions and checks them against your story | `writer.js`, `writePosts` |
-| Gemma 4 (Token Factory) | Steps in for the design and checking models when they don't answer | `designer.js` |
 
 ## Run it
 
