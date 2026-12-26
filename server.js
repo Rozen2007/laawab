@@ -1,24 +1,21 @@
-import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { askOne, design, findIdeas, inventedNumbers, looksLike, lookOf, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
-import { cleanScene, drawScenes, fixScenes, lastScene, NARRATORS, writeLines } from './film.js';
+import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
 import { listen, speak } from './sarvam.js';
 import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
 import { isOurWav } from './wav.js';
-import { CAST, FORMATS, LANGUAGES, POST_LANGUAGES, readCard, TRACKS, writePosts, writeShow, YOUR_VOICES } from './writer.js';
+import { POST_LANGUAGES, writePosts } from './writer.js';
 
 const MAX_BODY = 1_000_000; // about 31 seconds of speech, or a picture with its code; Saaras takes up to 30 seconds per request
 const MAX_CARD = 600_000;
-const KEEP_MS = 2 * 3600_000; // how long an unshared show stays in memory
 const PUBLIC = path.join(import.meta.dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const recent = new Map();
-const spent = { day: '', shows: 0, calls: 0, pictures: 0, films: 0 };
+const spent = { day: '', calls: 0, pictures: 0, films: 0 };
 
 const callLimit = () => Number(process.env.DAILY_CALL_LIMIT || 600);
 const pictureLimit = () => Number(process.env.DAILY_PICTURE_LIMIT || 300);
@@ -29,8 +26,8 @@ class HttpError extends Error {
 
 function spend(kind, limit) {
   const today = new Date().toISOString().slice(0, 10);
-  if (spent.day !== today) Object.assign(spent, { day: today, shows: 0, calls: 0, pictures: 0, films: 0 });
-  if (spent[kind] >= limit) throw new HttpError(429, 'The theatre is full for today. Please come back tomorrow.');
+  if (spent.day !== today) Object.assign(spent, { day: today, calls: 0, pictures: 0, films: 0 });
+  if (spent[kind] >= limit) throw new HttpError(429, 'Laawab has made all it can for today. Please come back tomorrow.');
   spent[kind]++;
 }
 
@@ -64,25 +61,12 @@ function jpeg(base64) {
   return card;
 }
 
-/** What a show and its posts are both written from. */
+/** What the builder told us. */
 function material(input) {
   const story = text(input.story, 3000);
   const commits = (Array.isArray(input.commits) ? input.commits : []).slice(0, 30).map((c) => ({ at: text(c?.at, 40), text: text(c?.text, 140) })).filter((c) => c.text);
   if (story.length < 30 && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What went wrong, and what happened next?');
-  return { name: text(input.name, 40), answer: text(input.answer, 1000), shown: text(input.shown, 900), track: TRACKS.includes(input.track) ? input.track : '', story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
-}
-
-/** Voices every line, four at a time, keeping the order. */
-async function voiceAll(lines, language, you) {
-  const audio = new Array(lines.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: 4 }, async () => {
-    while (next < lines.length) {
-      const i = next++;
-      audio[i] = await speak(lines[i].say, language, lines[i].who === 'you' ? you : CAST[lines[i].who].voice);
-    }
-  }));
-  return audio;
+  return { name: text(input.name, 40), answer: text(input.answer, 1000), shown: text(input.shown, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
 }
 
 function ideaOf(given) {
@@ -109,17 +93,8 @@ function linesOf(given) {
   return lines;
 }
 
-const same = (a, b) => typeof a === 'string' && typeof b === 'string' && b.length > 0 && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const onShow = ({ title, name, track, lines }) => ({ title, name, track, lines: lines.map(({ who, beat, caption, audio }) => ({ who, beat, caption, audio })) });
-
 const routes = {
-  'GET /api/hello': async () => ({ live: Boolean(process.env.SARVAM_API_KEY), languages: LANGUAGES, tracks: TRACKS, narrators: Object.entries(NARRATORS).map(([id, { is }]) => [id, is]) }),
-
-  async 'POST /api/card'({ req }) {
-    const card = jpeg((await bodyJson(req)).card);
-    spend('calls', callLimit());
-    return readCard(card);
-  },
+  'GET /api/hello': async () => ({ live: Boolean(process.env.SARVAM_API_KEY), languages: LANGUAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
 
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);
@@ -183,21 +158,6 @@ const routes = {
     return {};
   },
 
-  async 'POST /api/show'({ req }) {
-    const input = await bodyJson(req);
-    const given = material(input);
-    if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
-    if (!Object.hasOwn(YOUR_VOICES, input.voice)) throw new HttpError(400, 'Please pick a voice.');
-    spend('shows', Number(process.env.DAILY_SHOW_LIMIT || 80));
-    const script = await writeShow({ ...given, language: input.language, voice: input.voice });
-    const audio = await voiceAll(script.lines, input.language, YOUR_VOICES[input.voice].voice);
-    const show = { title: script.title, name: given.name, track: given.track, lines: script.lines.map((line, i) => ({ ...line, audio: audio[i] })) };
-    const id = store.newId();
-    for (const [old, { at }] of recent) if (Date.now() - at > KEEP_MS) recent.delete(old);
-    recent.set(id, { at: Date.now(), show });
-    return { id, ...onShow(show) };
-  },
-
   /** The words of a film: what is said, and what is seen while it is said. */
   async 'POST /api/film/lines'({ req }) {
     const input = await bodyJson(req), given = material(input);
@@ -226,7 +186,7 @@ const routes = {
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     if (!Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
     spend('films', Number(process.env.DAILY_FILM_LIMIT || 100));
-    return { audio: await voiceAll(lines.map(({ say }) => ({ who: 'you', say })), input.language, NARRATORS[input.voice].voice) };
+    return { audio: await Promise.all(lines.map(({ say }) => speak(say, input.language, NARRATORS[input.voice].voice))) };
   },
 
   async 'POST /api/posts'({ req }) {
@@ -234,9 +194,8 @@ const routes = {
     const given = material(input);
     if (!Object.hasOwn(POST_LANGUAGES, input.postLanguage)) throw new HttpError(400, 'Please pick a language for the posts.');
     const picture = text(input.picture, 600);
-    const days = picture ? 0 : Math.max(1, Math.min(FORMATS.length, Math.trunc(Number(input.days)) || 1));
     spend('calls', callLimit());
-    return writePosts({ ...given, picture, story: [given.story, given.answer, given.shown && `(My screenshot shows: ${given.shown})`].filter(Boolean).join('\n'), formats: FORMATS.slice(0, days), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
+    return writePosts({ ...given, picture, story: [given.story, given.answer, given.shown && `(My screenshot shows: ${given.shown})`].filter(Boolean).join('\n'), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
   },
 
   async 'POST /api/commits'({ req }) {
@@ -253,40 +212,6 @@ const routes = {
     if (problem) throw new Error(`GitHub answered ${problem}`);
     return { commits };
   },
-
-  /** Hanging a show takes only its id, so nobody can put words in the hall that the theatre did not write. */
-  async 'POST /api/hall'({ req }) {
-    const { id, card, mine } = await bodyJson(req);
-    if (mine !== true) throw new HttpError(400, 'Please confirm that this is your own card and story.');
-    const picture = jpeg(card);
-    const made = recent.get(id);
-    if (!made) throw new HttpError(404, 'This show is too old to hang up. Please make it again.');
-    recent.delete(id);
-    const entry = await store.hang(made.show, picture);
-    return { id: entry.id, removeKey: entry.removeKey };
-  },
-
-  'GET /api/hall': async () => store.newest(60).map(({ id, title, name, track }) => ({ id, title, name, track })),
-
-  async 'GET /api/hall/:id'({ id }) {
-    const entry = store.find(id);
-    if (!entry) throw new HttpError(404, 'This show has been taken down.');
-    return onShow(entry);
-  },
-
-  async 'POST /api/hall/:id/remove'({ req, id }) {
-    const { key } = await bodyJson(req);
-    const entry = store.find(id);
-    if (!entry) throw new HttpError(404, 'This show has already been taken down.');
-    if (!same(key, entry.removeKey) && !same(key, process.env.ADMIN_KEY)) throw new HttpError(403, 'Only the person who hung this show can take it down.');
-    await store.takeDown(id);
-    return {};
-  },
-
-  async 'GET /cards/:id.jpg'({ id }) {
-    if (!store.find(id)) throw new HttpError(404, 'Not found');
-    return store.cardOf(id);
-  },
 };
 
 const compiled = Object.entries(routes).map(([route, handler]) => {
@@ -300,7 +225,7 @@ const SAFE = {
 };
 
 async function serveFile(pathname, res) {
-  const page = pathname === '/' ? '/index.html' : pathname === '/hall' ? '/hall.html' : pathname === '/show' ? '/show.html' : pathname;
+  const page = pathname === '/' ? '/index.html' : pathname;
   const file = path.join(PUBLIC, path.normalize(page));
   if (!file.startsWith(PUBLIC + path.sep)) throw new HttpError(404, 'Not found');
   const content = await fs.readFile(file).catch(() => { throw new HttpError(404, 'Not found'); });
@@ -324,13 +249,13 @@ export const server = http.createServer(async (req, res) => {
   } catch (err) {
     if (!err.status) console.error(err);
     res.writeHead(err.status || 502, { ...SAFE, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: err.status ? err.message : 'The actors forgot their lines. Please try again.' }));
+    res.end(JSON.stringify({ error: err.status ? err.message : 'Something went wrong. Please try again.' }));
   }
 });
 
 if (process.argv[1] === import.meta.filename) {
   await store.load();
-  if (!process.env.SARVAM_API_KEY) console.warn('SARVAM_API_KEY is not set, so only the sample show will work.');
+  if (!process.env.SARVAM_API_KEY) console.warn('SARVAM_API_KEY is not set, so the page opens but cannot make posts.');
   const port = Number(process.env.PORT || 3000);
   server.listen(port, () => console.log(`Laawab is on http://localhost:${port}`));
 }

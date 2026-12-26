@@ -1,7 +1,7 @@
 {
   "name": "laawab",
   "version": "0.1.0",
-  "description": "Hang up your hackathon card, tell your story, and your bugs perform it.",
+  "description": "Tell what happened while you were building, and get a post that could only be yours.",
   "type": "module",
   "private": true,
   "engines": { "node": ">=22" },
