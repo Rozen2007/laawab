@@ -56,9 +56,3 @@ export async function write(models, system, user, read, { maxTokens = 9000, time
   }
   throw problem;
 }
-
-/** Gemma 4 on Sarvam's Token Factory: looks at a picture and answers in words. */
-export const look = (jpeg, prompt) => chat({
-  model: 'gemma4', temperature: 0, max_tokens: 300,
-  messages: [{ role: 'user', content: withPicture(prompt, jpeg) }],
-});

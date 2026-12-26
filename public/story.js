@@ -1,4 +1,4 @@
-// What both pages share: talking, typing, commits, and calls to our own server.
+// What the page is made of: talking, typing, commits, and calls to our own server.
 import { Recorder } from './recorder.js';
 
 const $ = (id) => document.getElementById(id);
