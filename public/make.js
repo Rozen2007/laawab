@@ -17,21 +17,43 @@ async function look(drawing) {
   return { drawing, img, faults: [...drawing.faults, ...measured] };
 }
 
-/** Has a drawing corrected until nothing measurable is wrong. A correction that makes things worse is not used. */
+/** Measures a drawing and has a second model look at it. A failed review counts as nothing found, not as approval. */
+async function judge(story, idea, seen) {
+  const said = await api('review', { ...story, idea, svg: seen.drawing.svg, picture: jpeg(seen.img) }).catch(() => ({ claims: [], drawing: [], clumsy: false, unread: true }));
+  return { ...seen, ...said, wrong: seen.faults.length + said.drawing.length + said.claims.length * 3 + (said.clumsy ? 5 : 0) };
+}
+const fit = (made) => !made.unread && !made.clumsy && !made.claims.length;
+const problems = (made) => [...made.claims.map((c) => `Not true, remove it: ${c}`), ...made.faults, ...made.drawing];
+
+/** Has a drawing corrected until nothing is wrong. A correction that makes things worse is not used. */
 async function improve(story, idea, first, wish) {
   let best = first;
-  for (let i = 0; i < FIXES; i++) {
+  for (let i = 0; i < FIXES && (best.wrong || (wish && i === 0)); i++) {
     let next;
     try {
-      next = await look(await api('redraw', { ...story, idea, svg: best.drawing.svg, faults: best.faults, picture: jpeg(best.img), ...(wish && i === 0 && { wish }) }));
+      next = await judge(story, idea, await look(await api('redraw', { ...story, idea, svg: best.drawing.svg, faults: problems(best), picture: jpeg(best.img), ...(wish && i === 0 && { wish }) })));
     } catch (err) {
       if (wish && i === 0) throw err;
       break; // the drawing we have is still a drawing
     }
-    if ((wish && i === 0) || next.faults.length <= best.faults.length) best = next;
-    if (!best.faults.length) break;
+    if ((wish && i === 0) || next.wrong < best.wrong) best = next;
   }
   return best;
+}
+
+/** Draws an idea. If it is still clumsy or untrue after correction, starts over once, and then gives up on it. */
+async function make(story, idea, tell) {
+  let problem;
+  for (let go = 0; go < 2; go++) {
+    tell(go ? 'Starting over, the first one was not good enough' : 'Drawing');
+    try {
+      const first = await look(await api('draw', { ...story, idea }));
+      tell('Checking it');
+      const made = await improve(story, idea, await judge(story, idea, first));
+      if (fit(made)) return made;
+    } catch (err) { problem = err; }
+  }
+  throw problem ?? new Error('Not good enough');
 }
 
 async function pick(idea, made, card) {
@@ -58,13 +80,11 @@ async function ideas() {
     card.append(frame, words);
     (async () => {
       try {
-        const first = await look(await api('draw', { ...story, idea }));
-        frame.textContent = 'Checking it';
-        const made = await improve(story, idea, first);
+        const made = await make(story, idea, (text) => { frame.textContent = text; });
         frame.replaceChildren(Object.assign(new Image(), { src: made.img.src, alt: '' }));
         card.disabled = false;
         card.onclick = () => pick(idea, made, card);
-      } catch { frame.textContent = 'This one didn’t work out.'; }
+      } catch { frame.textContent = 'Dropped. It didn’t come out well enough.'; }
     })();
     return card;
   }));
@@ -85,10 +105,10 @@ press('change', 'changeStatus', async () => {
   if (!wish) throw new Error('Say or type what should change.');
   const from = chosen;
   say('changeStatus', 'Changing it');
-  const story = material(), next = await improve({ ...story, answer: story.answer }, from.idea, from, wish);
+  const story = material(), next = await improve({ ...story, answer: `${story.answer} ${wish}`.trim() }, from.idea, from, wish);
   if (chosen !== from) return; // they picked another one meanwhile
   before.push(from); chosen = { idea: from.idea, ...next };
-  put(); $('wish').value = ''; say('changeStatus', 'Done. Is that better?');
+  put(); $('wish').value = ''; say('changeStatus', next.claims.length ? `Done, but check this. ${next.claims[0]}` : 'Done. Is that better?', next.claims.length > 0);
 });
 $('undo').onclick = () => { chosen = before.pop(); put(); say('changeStatus', 'Back to the one before.'); };
 press('download', 'changeStatus', async () => {
@@ -100,7 +120,7 @@ async function draft() {
   say('draftStatus', 'Writing your caption');
   const posts = await api('posts', { ...material(), picture: chosen.idea.form, postLanguage: $('postLanguage').value, samples: $('samples').value });
   $('linkedin').value = posts.linkedin; $('x').value = posts.x; $('x').oninput();
-  say('draftStatus', 'Check every fact before you post.');
+  say('draftStatus', posts.doubts.length ? `You may not have said this. ${posts.doubts.join(' ')}` : posts.checked ? 'Checked against your story. Read it once yourself before you post.' : 'I couldn’t check this against your story. Read every fact before you post.', posts.doubts.length > 0);
 }
 press('draft', 'draftStatus', draft);
 $('x').oninput = () => {

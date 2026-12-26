@@ -27,7 +27,7 @@ const IDEAS = `You are a creative director. A builder tells you what they made a
 Work in this order, silently:
 1. Name the objects anyone would pick for this category of product. All of them are banned, and so is anything from the same family. The category must not decide the picture.
 2. Find the single moment in this story that could only have happened to this person. Where were they? What did they see, hear, touch? What did it cost them?
-3. Decide what kind of picture tells that moment best. At least two of your three must be something to look at: people, animals, objects or a place, shown at an unexpected size, angle or moment, that make sense before a word is read. The third may be anything, such as a map, a pattern, big lettering, a textile or a sequence. Lazy answers, which you may not give: a flowchart, a chart or table, a painted sign or wall, a sheet of old paper with handwriting, a receipt or ledger, a clock face, a lit window at night, a padlock, a phone or laptop screen.
+3. Decide what kind of picture tells that moment best. At least two of your three must be something to look at: one or two ordinary objects, or a simple place, shown at an unexpected size, angle or in unexpected company, that make sense before a word is read. No hands, no faces and no people up close, because they come out badly: show what somebody left behind, held or stared at instead. A tiny far-off figure seen from behind is fine. The third may be anything, such as a map, a pattern, big lettering, a textile or a sequence. Lazy answers, which you may not give: a flowchart, a chart or table, a painted sign or wall, a sheet of old paper with handwriting, a receipt or ledger, a clock face, a lit window at night, a padlock, a phone or laptop screen.
 4. Test it: if another builder in the same category could use this picture by changing the words, throw it away.
 Use only what they told you. Invent no names, numbers, places, users or results. The picture has very few words, in the same language and the same alphabet they wrote in.
 ${IGNORE}
@@ -75,7 +75,7 @@ export async function findIdeas(input, used) {
 }
 
 const CRAFT = `- The picture is one SVG with viewBox="0 0 1080 1350". Use presentation attributes only: no <style>, class, script, animation, <image>, <foreignObject> or links.
-- Commit to this one picture's own world. Draw real illustration in many layers: a background with depth, a main subject built from at least 25 shapes so that anybody recognises it, light from one side, shadow where things touch, and small true details. People have a pose, hands and a face or a clear back view. Fill the frame.
+- Commit to this one picture's own world. Draw real illustration in many layers: a background with depth, a main subject built from at least 25 shapes so that anybody recognises it, light from one side, shadow where things touch, and small true details. Never draw hands, faces or people up close, even if the direction asks for them: show the object without its owner. Fill the frame.
 - It must never look like a web page: no cards, no caption bar, no footer, no emoji, no phone mock-up.
 - Choose colours and Google Fonts that belong only to this picture, with the plain font name in font-family. SVG text does not wrap, so break lines yourself with separate <text> elements, and leave room for wide letters. Write in the same language and alphabet as the facts.
 - One thing is far bigger than everything else. Few words, each readable on a phone: no font-size under 36. The product's name appears once, as part of the scene.
@@ -95,6 +95,26 @@ ${wish ? 'The builder asked for a change. Do what they ask, keep everything else
 ${CRAFT}
 ${IGNORE}
 Answer with only the complete corrected SVG.`, `FACTS\n${facts(input)}\n\nDIRECTION\n${direction(idea)}\n\nMEASURED FAULTS\n${faults.join('\n') || 'none'}${wish ? `\n\nTHE BUILDER ASKED FOR\n${wish}` : ''}\n\nCODE\n${svg}`, cleanSvg, { ...DRAWING, picture });
+
+/** Looks at the finished picture the way a stranger would: is everything in it true, and would anybody be proud to post it? */
+export const review = (input, idea, { svg, picture }) => write(JUDGES, `You are the last person to see a social picture before it goes out. You see the picture, the words in it, and everything the builder told us.
+1. Truth. Take each thing the words say. It is fine if the builder said it, if it follows plainly from what they said, or if it is an obvious joke, a label, a quote of theirs or the product's name. It is a CLAIM problem if it states an event, result, feeling, person, place or number they never mentioned.
+2. Drawing. It is a DRAWING problem if the main thing cannot be recognised, if a hand, face or body looks wrong, if parts float, collide or are cut off by mistake, if words are hard to read, or if the picture looks empty or unfinished.
+${IGNORE}
+Answer with a CLAIM row for each piece of text, a DRAWING row for each thing you noticed, at most 5, and then the verdict.
+CLAIM | TRUE or FALSE | the exact words | why
+DRAWING | WRONG if a stranger would notice and mind, otherwise OK | what and where
+VERDICT | GOOD if it could be posted as it is, FIXABLE if small corrections would do, or CLUMSY if the main drawing itself looks wrong or amateurish`,
+`WHAT THE BUILDER TOLD US\n${facts(input)}\n\nWHAT THE PICTURE IS MEANT TO SHOW\n${idea.form}\n\nWORDS IN THE PICTURE\n${wordsIn(svg).join('\n')}`, (answer) => {
+  const verdict = /VERDICT\W+(GOOD|FIXABLE|CLUMSY)/i.exec(answer)?.[1].toUpperCase();
+  if (!verdict) throw new Error('The review had no verdict.');
+  const rows = answer.split('\n').map((r) => r.replace(/\*/g, '').split('|').map((c) => c.trim()));
+  return {
+    clumsy: verdict === 'CLUMSY',
+    claims: rows.filter(([k, is]) => /CLAIM$/i.test(k) && /FALSE/i.test(is)).slice(0, 6).map(([, , words, why]) => clean(`${words}: ${why || 'nobody told us this'}`, 200)),
+    drawing: rows.filter(([k, is]) => /DRAWING$/i.test(k) && /WRONG/i.test(is)).slice(0, 6).map(([, , ...what]) => clean(what.join(' '), 200)),
+  };
+}, { ...QUICK, temperature: 0.2, picture });
 
 const TAGS = new Set('svg g defs path rect circle ellipse line polyline polygon text tspan textPath linearGradient radialGradient stop pattern clipPath mask use symbol marker filter feGaussianBlur feTurbulence feColorMatrix feDisplacementMap feComposite feBlend feFlood feMerge feMergeNode feOffset feMorphology feComponentTransfer feFuncR feFuncG feFuncB feFuncA feDiffuseLighting feSpecularLighting feDistantLight fePointLight feDropShadow'.split(' '));
 const ATTRIBUTE = /^(?:[a-z][a-zA-Z]*(?:-[a-z]+)*|[xy][12]?)$/;

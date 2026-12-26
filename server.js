@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
-import { askOne, cleanSvg, draw, findIdeas, inventedNumbers, redraw } from './designer.js';
+import { askOne, cleanSvg, draw, findIdeas, inventedNumbers, redraw, review } from './designer.js';
 import { fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
 import { listen, speak } from './sarvam.js';
@@ -89,6 +89,10 @@ function ideaOf(given) {
   return idea;
 }
 
+function drawingOf(given) {
+  try { return cleanSvg(text(given, 200_000)); } catch { throw new HttpError(400, 'Could not read that picture.'); }
+}
+
 /** A picture as the browser needs it: the drawing, its fonts, and anything we can already tell is wrong. */
 async function finished(svg, given) {
   const { fonts, missing } = await fontsFor(svg).catch((err) => { console.error(`Fonts: ${err.message}`); return { fonts: [], missing: [] }; });
@@ -137,13 +141,20 @@ const routes = {
   async 'POST /api/redraw'({ req }) {
     const input = await bodyJson(req);
     const given = material(input), idea = ideaOf(input.idea), wish = text(input.wish, 400);
-    let svg;
-    try { svg = cleanSvg(text(input.svg, 200_000)); } catch { throw new HttpError(400, 'Could not read that picture.'); }
-    const faults = (Array.isArray(input.faults) ? input.faults : []).slice(0, 14).map((f) => text(f, 160)).filter(Boolean);
+    const svg = drawingOf(input.svg);
+    const faults = (Array.isArray(input.faults) ? input.faults : []).slice(0, 20).map((f) => text(f, 220)).filter(Boolean);
     spend('pictures', pictureLimit());
     // What the person asks for is also something they told us, so a number in it is not invented.
     const told = wish ? { ...given, answer: `${given.answer} ${wish}`.trim() } : given;
     return finished(await redraw(told, idea, { svg, faults, wish, picture: jpeg(input.picture) }), told);
+  },
+
+  /** Says what is untrue or badly drawn in a picture, from how it really looked in the browser. */
+  async 'POST /api/review'({ req }) {
+    const input = await bodyJson(req);
+    const given = material(input), idea = ideaOf(input.idea), svg = drawingOf(input.svg);
+    spend('calls', callLimit());
+    return review(given, idea, { svg, picture: jpeg(input.picture) });
   },
 
   /** Remembers the kind of picture somebody chose, so nobody else gets the same one. */
