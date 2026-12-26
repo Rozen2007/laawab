@@ -1,5 +1,5 @@
 // Writes the captions that go with a post, and checks them against what the builder said.
-import { seriesOf } from './designer.js';
+import { seriesOf } from './brief.js';
 import { decide, translate, write } from './sarvam.js';
 
 const CHECKERS = ['glm5.3-flash', 'gemma4'];

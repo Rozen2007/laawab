@@ -1,5 +1,6 @@
 // Turns a finished post into a short film: a few spoken lines, one scene for each, in the post's own look, ending on the post itself.
-import { DRAWERS, faceList, facts, IGNORE, JUDGES, LAYERS, PHOTO, QUICK, THINKERS, voiceOf } from './designer.js';
+import { DRAWERS, facts, IGNORE, JUDGES, QUICK, THINKERS, voiceOf } from './brief.js';
+import { faceList, LAYERS, PHOTO } from './designer.js';
 import { cleanLayer, readJson } from './poster.js';
 import { write } from './sarvam.js';
 import { clean } from './writer.js';

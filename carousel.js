@@ -1,5 +1,6 @@
 // Tells a story with several steps as a few slides to swipe through. The finished post is the first one, and the rest are laid out to belong to it.
-import { DRAWERS, faceList, facts, IGNORE, JUDGES, LAYERS, PHOTO, QUICK, THINKERS, voiceOf } from './designer.js';
+import { DRAWERS, facts, IGNORE, JUDGES, QUICK, THINKERS, voiceOf } from './brief.js';
+import { faceList, LAYERS, PHOTO } from './designer.js';
 import { cleanPoster, readJson, wordsIn } from './poster.js';
 import { write } from './sarvam.js';
 import { clean, unsaid } from './writer.js';
