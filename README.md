@@ -6,7 +6,7 @@ Your build is a series. Laawab writes the next episode.
 
 Laawab turns what happened while you were building into a post that could only be yours. You say what you made and what went wrong. The post takes its shape from that moment, not from a template, so no two look the same.
 
-The name is *bawaal*, which means chaos, read backwards. *Laawab* means brilliant.
+The name is *bawaal*, which means chaos, read backwards. It also sounds like *laajawaab*, which means brilliant.
 
 Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 
