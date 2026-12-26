@@ -2,10 +2,11 @@ import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
-import { askOne, cleanSvg, draw, findIdeas, inventedNumbers, redraw, review } from './designer.js';
+import { askOne, design, findIdeas, inventedNumbers, readPicture, redesign, review } from './designer.js';
 import { fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
 import { listen, speak } from './sarvam.js';
+import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
 import { isOurWav } from './wav.js';
 import { CAST, FORMATS, LANGUAGES, POST_LANGUAGES, readCard, TRACKS, writePosts, writeShow, YOUR_VOICES } from './writer.js';
@@ -14,7 +15,7 @@ const MAX_BODY = 1_000_000; // about 31 seconds of speech, or a picture with its
 const MAX_CARD = 600_000;
 const KEEP_MS = 2 * 3600_000; // how long an unshared show stays in memory
 const PUBLIC = path.join(import.meta.dirname, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const recent = new Map();
 const spent = { day: '', shows: 0, calls: 0, pictures: 0 };
 
@@ -57,8 +58,8 @@ const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 function jpeg(base64) {
   const card = Buffer.from(typeof base64 === 'string' ? base64 : '', 'base64');
-  if (card.length > MAX_CARD) throw new HttpError(413, 'That card picture is too big.');
-  if (card.length < 100 || card.readUIntBE(0, 3) !== 0xffd8ff) throw new HttpError(400, 'Could not read that card picture.');
+  if (card.length > MAX_CARD) throw new HttpError(413, 'That picture is too big.');
+  if (card.length < 100 || card.readUIntBE(0, 3) !== 0xffd8ff) throw new HttpError(400, 'Could not read that picture.');
   return card;
 }
 
@@ -67,7 +68,7 @@ function material(input) {
   const story = text(input.story, 3000);
   const commits = (Array.isArray(input.commits) ? input.commits : []).slice(0, 30).map((c) => ({ at: text(c?.at, 40), text: text(c?.text, 140) })).filter((c) => c.text);
   if (story.length < 30 && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What went wrong, and what happened next?');
-  return { name: text(input.name, 40), answer: text(input.answer, 1000), track: TRACKS.includes(input.track) ? input.track : '', story, commits };
+  return { name: text(input.name, 40), answer: text(input.answer, 1000), shown: text(input.shown, 900), track: TRACKS.includes(input.track) ? input.track : '', story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
 }
 
 /** Voices every line, four at a time, keeping the order. */
@@ -84,19 +85,19 @@ async function voiceAll(lines, language, you) {
 }
 
 function ideaOf(given) {
-  const idea = Object.fromEntries(['form', 'moment', 'look', 'words', 'kind'].map((k) => [k, text(given?.[k], 600)]));
-  if (!idea.form || !idea.kind) throw new HttpError(400, 'Please pick an idea first.');
+  const idea = Object.fromEntries(['line', 'small', 'form', 'look', 'moment', 'kind'].map((k) => [k, text(given?.[k], 900)]));
+  if (!idea.line || !idea.form || !idea.kind) throw new HttpError(400, 'Please pick an idea first.');
   return idea;
 }
 
-function drawingOf(given) {
-  try { return cleanSvg(text(given, 200_000)); } catch { throw new HttpError(400, 'Could not read that picture.'); }
+function posterOf(given) {
+  try { return cleanPoster(given, true); } catch { throw new HttpError(400, 'Could not read that post.'); }
 }
 
-/** A picture as the browser needs it: the drawing, its fonts, and anything we can already tell is wrong. */
-async function finished(svg, given) {
-  const { fonts, missing } = await fontsFor(svg).catch((err) => { console.error(`Fonts: ${err.message}`); return { fonts: [], missing: [] }; });
-  return { svg, fonts, faults: [...inventedNumbers(svg, given), ...missing.map((f) => `The font ${f} is not on Google Fonts: use another`)] };
+/** A post as the browser needs it: its layers, its fonts, and anything we can already tell is wrong. */
+async function finished(poster, given) {
+  const { fonts, missing } = await fontsFor(lettering(poster));
+  return { poster, fonts, faults: [...inventedNumbers(poster, given), ...missing.map((f) => `The face ${f} did not load: use another`)] };
 }
 
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && b.length > 0 && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -121,7 +122,8 @@ const routes = {
   async 'POST /api/question'({ req }) {
     const given = material(await bodyJson(req));
     spend('calls', callLimit());
-    return { question: await askOne(given) };
+    const shown = given.photo ? await readPicture(given.photo).catch(() => '') : '';
+    return { question: await askOne({ ...given, shown }), shown };
   },
 
   async 'POST /api/ideas'({ req }) {
@@ -130,34 +132,33 @@ const routes = {
     return findIdeas(given, store.usedPictures());
   },
 
-  async 'POST /api/draw'({ req }) {
+  async 'POST /api/design'({ req }) {
     const input = await bodyJson(req);
     const given = material(input), idea = ideaOf(input.idea);
     spend('pictures', pictureLimit());
-    return finished(await draw(given, idea), given);
+    return finished(await design(given, idea), given);
   },
 
-  /** Corrects a picture from how it really looked in the browser, or changes it as the person asked. */
-  async 'POST /api/redraw'({ req }) {
+  /** Corrects a post from how it really looked in the browser, or changes it as the person asked. */
+  async 'POST /api/redesign'({ req }) {
     const input = await bodyJson(req);
-    const given = material(input), idea = ideaOf(input.idea), wish = text(input.wish, 400);
-    const svg = drawingOf(input.svg);
+    const given = material(input), idea = ideaOf(input.idea), wish = text(input.wish, 400), poster = posterOf(input.poster);
     const faults = (Array.isArray(input.faults) ? input.faults : []).slice(0, 20).map((f) => text(f, 220)).filter(Boolean);
     spend('pictures', pictureLimit());
     // What the person asks for is also something they told us, so a number in it is not invented.
     const told = wish ? { ...given, answer: `${given.answer} ${wish}`.trim() } : given;
-    return finished(await redraw(told, idea, { svg, faults, wish, picture: jpeg(input.picture) }), told);
+    return finished(await redesign(told, idea, { poster, faults, wish, picture: jpeg(input.picture), hasPhoto: input.hasPhoto === true }), told);
   },
 
-  /** Says what is untrue or badly drawn in a picture, from how it really looked in the browser. */
+  /** Says what is untrue or badly designed in a post, from how it really looked in the browser. */
   async 'POST /api/review'({ req }) {
     const input = await bodyJson(req);
-    const given = material(input), idea = ideaOf(input.idea), svg = drawingOf(input.svg);
+    const given = material(input), idea = ideaOf(input.idea), poster = posterOf(input.poster);
     spend('calls', callLimit());
-    return review(given, idea, { svg, picture: jpeg(input.picture) });
+    return review(given, idea, { poster, picture: jpeg(input.picture) });
   },
 
-  /** Remembers the kind of picture somebody chose, so nobody else gets the same one. */
+  /** Remembers the kind of post somebody chose, so nobody else gets the same one. */
   async 'POST /api/chosen'({ req }) {
     const { kind } = ideaOf((await bodyJson(req)).idea);
     spend('calls', callLimit());
@@ -187,7 +188,7 @@ const routes = {
     const picture = text(input.picture, 600);
     const days = picture ? 0 : Math.max(1, Math.min(FORMATS.length, Math.trunc(Number(input.days)) || 1));
     spend('calls', callLimit());
-    return writePosts({ ...given, picture, story: [given.story, given.answer].filter(Boolean).join('\n'), formats: FORMATS.slice(0, days), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
+    return writePosts({ ...given, picture, story: [given.story, given.answer, given.shown && `(My screenshot shows: ${given.shown})`].filter(Boolean).join('\n'), formats: FORMATS.slice(0, days), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
   },
 
   async 'POST /api/commits'({ req }) {

@@ -10,13 +10,13 @@ The name is *bawaal*, which means chaos, read backwards. *Laawab* means brillian
 
 Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 
-> **Where it stands, 26 December 2026.** Two things work: a single picture designed from your story, with its caption, and a comedy show performed by your bugs. Videos and carousels designed the same way are planned. Below, yellow boxes work today and dashed boxes are planned.
+> **Where it stands, 26 December 2026.** Two things work: a single post designed from your story, with its captions, and a comedy show performed by your bugs. Videos and carousels designed the same way are planned. Below, yellow boxes work today and dashed boxes are planned.
 
 ## How you use it
 
 ```mermaid
 flowchart TD
-    A["Say what you built and what happened<br/>talk in your language, or type"] --> B["Add your GitHub commits<br/>if you want"]
+    A["Say what you built and what happened<br/>talk in your language, or type"] --> B["Add a real screenshot<br/>or your commits, if you want"]
     B --> C["Asks one question<br/>to find the unusual part"]
     C --> D["Three different ideas,<br/>each from your own moment"]
     D --> E{"Too close to an<br/>earlier Laawab post?"}
@@ -25,7 +25,7 @@ flowchart TD
     F --> G["Single image"]
     F --> H["Short video with voices"]
     F --> I["Carousel"]
-    G --> J["Change it by talking<br/>'make it sadder'"]
+    G --> J["Change it by talking<br/>'make it blue'"]
     H --> J
     I --> J
     J --> K["Download it, with drafts<br/>for X and LinkedIn"]
@@ -49,12 +49,12 @@ Dashed is planned, in this order: video with voices, carousel, then a series of 
 ```mermaid
 flowchart LR
     subgraph browser["Your browser"]
-        UI["Picture page: story, ideas, changes, captions<br/>make.js, story.js"]
+        UI["Post page: story, ideas, changes, captions<br/>make.js, story.js"]
         SHOWUI["Comedy show page<br/>show.js"]
         MIC["Microphone to WAV<br/>recorder.js"]
         STAGE["Stage: draws the show, plays the voices,<br/>saves video and pictures<br/>stage.js"]
         LS[("localStorage<br/>keys to take your shows down")]
-        FRAME["Shows, measures and saves drawings<br/>as images, never as live code<br/>picture.js"]
+        FRAME["Draws the post, fits every word to its box,<br/>measures what is hard to read<br/>paint.js"]
     end
     subgraph server["Node 22 server, no packages"]
         API["API, input checks, daily limits<br/>server.js"]
@@ -62,7 +62,8 @@ flowchart LR
         SARV["Sarvam calls<br/>sarvam.js"]
         GH["Commit reader<br/>github.js"]
         MEM[("Memory<br/>unshared shows, about 2 hours")]
-        DESIGN["Question, ideas, similarity check,<br/>drawing, and cleaning its code<br/>designer.js"]
+        DESIGN["Question, ideas, fact check, similarity check,<br/>layout and review<br/>designer.js"]
+        POSTER["What a post may contain<br/>poster.js"]
     end
     subgraph sarvam["Sarvam AI"]
         STT["Saaras v4<br/>speech to text"]
@@ -70,7 +71,7 @@ flowchart LR
         TTS["Bulbul v3<br/>text to speech"]
     end
     DISK[("Disk<br/>only shows hung in the hall<br/>store.js")]
-    PAST[("Disk<br/>one line per kind of picture used<br/>store.js")]
+    PAST[("Disk<br/>one line per kind of post used<br/>store.js")]
     FONTS["Google Fonts<br/>fonts.js"]
     HUB["GitHub API<br/>public commits"]
 
@@ -90,23 +91,29 @@ flowchart LR
     SARV --> LLM
     SARV --> TTS
     API --> DESIGN --> SARV
+    DESIGN --> POSTER
     API --> PAST
     API --> FONTS
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
-    class UI,SHOWUI,MIC,STAGE,LS,FRAME,API,WRITER,SARV,GH,MEM,DESIGN,STT,LLM,TTS,DISK,PAST,FONTS,HUB now
+    class UI,SHOWUI,MIC,STAGE,LS,FRAME,API,WRITER,SARV,GH,MEM,DESIGN,POSTER,STT,LLM,TTS,DISK,PAST,FONTS,HUB now
 ```
 
 The Sarvam key stays on the server and is never sent to the browser.
 
-## A picture from your own story
+## A post from your own story
 
-1. Say what you built and what happened. It asks you one question to find the odd little detail.
-2. You get three ideas, each from a moment in your story and never from the kind of product. Ideas that look like a picture Laawab has already made are thrown out and replaced.
-3. All three are drawn. Your browser measures each drawing for text that is cut off, overlapping or too small, the server looks for numbers you never mentioned, and a second model looks at the result and corrects it.
-4. Pick one, change it by talking ("make it sadder"), and download it with captions for X and LinkedIn.
+![Six posts Laawab made](docs/posts.jpg)
 
-A model writes each drawing as code, so Laawab treats it as a stranger's code. Only known shapes and plain attributes get through, nothing in it can point outside the picture, and the browser shows it as an image, where scripts cannot run.
+There is no template, and no drawn scenes. Each post is one idea made of big type, flat colour and layout, or built around a real screenshot of yours.
+
+1. Say what you built and what went wrong. Add a screenshot if you have one. It asks you one question to find the odd little detail.
+2. It writes twelve ideas. A fact check repairs or drops anything you never said, an editor ranks the rest, and ideas that look like an earlier Laawab post are replaced. Three are left.
+3. A model lays each one out as a list of flat layers: words, boxes, lines, simple signs, your picture. Your browser draws them. It measures the ink of every letter, so each word fills its box exactly and isn't cut off by accident.
+4. The browser reports what collides or is hard to read, a second model looks at the result, and the post is corrected. If it still isn't good enough it starts over once, and then drops that idea.
+5. Pick one, change it by talking ("make it blue"), and download it with captions for X and LinkedIn.
+
+A post is data, never code. `poster.js` lets in only numbers, colours, words, simple shapes and typefaces from a fixed list. Your screenshot is only cropped, enlarged and framed, never altered.
 
 ## The comedy show
 
@@ -127,8 +134,8 @@ Your photo is never changed or animated. The card moves, not the face.
 |---|---|---|
 | Saaras v4 | Turns the spoken story into text | `sarvam.js`, `listen` |
 | Bulbul v3 | Gives each character its own voice, pitch and pace | `sarvam.js`, `speak` |
-| GLM 5.3 (Token Factory) | Finds the ideas and draws the pictures | `designer.js`, `findIdeas`, `draw` |
-| GLM 5.3 Flash (Token Factory) | Asks the question, spots ideas that are too alike, looks at drawings and corrects them | `designer.js`, `askOne`, `redraw` |
+| GLM 5.3 (Token Factory) | Finds the ideas and lays out the posts | `designer.js`, `findIdeas`, `design` |
+| GLM 5.3 Flash (Token Factory) | Asks the question, reads your screenshot, checks facts, spots ideas that are too alike, looks at finished posts and corrects them | `designer.js`, `askOne`, `checkFacts`, `review`, `redesign` |
 | GLM 5.3 Flash (Token Factory), with DeepSeek V4.1 Flash and Gemma 4 as understudies | Writes the play, the post drafts and the daily ideas | `writer.js`, `writeShow`, `writePosts` |
 | Gemma 4 (Token Factory) | Reads the name and track printed on the card | `writer.js`, `readCard` |
 
@@ -148,12 +155,12 @@ Without a key you can still open the comedy show, hang your card and watch a sil
 
 ## Privacy
 
-Your story, recordings, commits, sample posts and card go to Sarvam's models. Pictures are not kept. When you pick one, a single line about what kind of picture it was goes on a list, so the next person gets something else. The model is told to leave out names and anything personal. Google Fonts is told which letters a picture uses, sorted, and not the words.
+Your story, recordings, commits, screenshots, sample posts and card go to Sarvam's models. Posts and screenshots are not kept. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. Crop private things out of a screenshot before you add it, and ask before you show what somebody else wrote.
 
 For the comedy show, a finished show stays in the server's memory for about two hours, so you can hang it. Nothing is saved to disk unless you hang it. Then the card picture, title, name, track, captions and voices are kept, and anyone can see them. The browser that hung it can take it down, which deletes the files. `ADMIN_KEY` can take down any show.
 
 ## What has been checked
 
-Pictures have been made with the real models from made-up stories, and the whole page has been used in Chrome with them. Drawings take about 15 to 35 seconds each, and corrections add up to half a minute. Quality still varies: some drawings are strong, some are plain, and a wrong word can slip in, so read every word before you post. Phones have not been tested.
+Posts have been made with the real models from five stories, several times each, using the whole page in Chrome. Three posts take about 45 to 100 seconds. Quality varies: many could be posted as they are, some are plain, and sometimes one or two of the three are dropped. A wrong word can still slip in, so read every word before you post. The page fits a phone-sized window, but real phones have not been tested.
 
 For the show, scripts, post drafts, speech to text and voices have been run against the real Sarvam API, with a script and a voice in all 11 languages. Nobody has checked yet how natural each language sounds. A show takes about 15 to 35 seconds to write and voice. The browser tests use a stand-in for Sarvam. Still to check: real Studio cards, real GitHub repos and phones. Scripts can still slip in a detail you never mentioned, so watch the show before you post it.

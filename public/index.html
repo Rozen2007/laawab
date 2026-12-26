@@ -6,21 +6,24 @@
 <title>Laawab</title>
 <meta name="description" content="Tell what happened while you were building. Get a post that could only be yours.">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter+Tight:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
 <link rel="stylesheet" href="make.css">
 </head>
 <body>
 <header><button id="logo" aria-label="Laawab, which is bawaal backwards">LAAWAB</button><nav><a href="show">Comedy show</a></nav></header>
 <main>
-  <h1>Your build was a bawaal. Make it laawab.</h1>
-  <p class="lead">Your build is a series. Laawab writes the next episode.</p>
-  <p id="offline" class="notice" hidden>This copy has no Sarvam connection, so it can’t make pictures.</p>
-
-  <section>
-    <label for="story">What did you build, and what happened?</label>
-    <textarea id="story" rows="5" maxlength="3000" placeholder="Who you are, what it does, what broke, and where you were when it did."></textarea>
-    <div class="talk"><button id="mic" class="mic" data-state="idle"><span></span>Tap and talk</button><p class="status" id="micStatus" role="status">In your own language, up to 28 seconds at a time.</p></div>
+  <section class="start">
+    <div class="tell">
+    <h1>Your build was a bawaal. Make it laawab.</h1>
+    <p class="lead">Your build is a series. Laawab writes the next episode.</p>
+    <p id="offline" class="notice" hidden>This copy has no Sarvam connection, so it can’t make posts.</p>
+    <label for="story">What did you build, and what went wrong?</label>
+    <textarea id="story" rows="4" maxlength="3000" placeholder="I made an app that counts coins by the sound they make. The temple next door rang its bells and it told me I was rich."></textarea>
+    <div class="talk"><button id="mic" class="mic" data-state="idle"><span></span>Say it instead</button><p class="status" id="micStatus" role="status">Any Indian language, up to 28 seconds at a time.</p></div>
     <label class="short">What is it called?<input id="name" maxlength="40" autocomplete="off"></label>
+    <label class="file" for="photo">Add a real screenshot or photo<small>An error, a chat, your desk. Posts with something real in them are the best ones. Crop out private things first, and ask before you show what others wrote.</small><input id="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div id="photoRow" class="row" hidden><img id="photoSeen" alt="The picture you added"><button id="photoGone" class="quiet">Remove it</button></div>
+    <p class="status" id="photoStatus" role="status"></p>
     <details><summary>Add your commits</summary>
       <p>They remember what you forgot. The repo has to be public.</p>
       <div class="pair"><label>GitHub repo<input id="repo" placeholder="github.com/you/project" autocomplete="off" spellcheck="false"></label><label>From<select id="since"><option value="0">Today</option><option value="2">The last 3 days</option><option value="6">The last 7 days</option></select></label></div>
@@ -30,36 +33,37 @@
     </details>
     <button id="next" class="big">Next</button>
     <p class="status" id="nextStatus" role="status"></p>
+    </div>
+    <img class="example" src="example.png" alt="A post Laawab made from the example story: My app thinks the temple pays me." width="1080" height="1350">
   </section>
 
   <section id="one" hidden>
     <label for="answer" id="question"></label>
     <textarea id="answer" rows="3" maxlength="1000"></textarea>
-    <div class="talk"><button id="mic2" class="mic" data-state="idle"><span></span>Tap and talk</button><p class="status" id="mic2Status" role="status">The odd little details make the picture.</p></div>
-    <button id="find" class="big">Show me three ideas</button>
+    <div class="talk"><button id="mic2" class="mic" data-state="idle"><span></span>Tap and talk</button><p class="status" id="mic2Status" role="status">The odd little details make the post.</p></div>
+    <button id="find" class="big">Design my post</button>
     <p class="status" id="findStatus" role="status"></p>
   </section>
 
   <section id="pick" hidden>
-    <h2>Pick the one that feels like yours</h2>
+    <h2>Which one is you?</h2>
     <div id="ideas"></div>
-    <button id="again" class="quiet">Three different ideas</button>
+    <p class="status" id="pickStatus" role="status"></p>
+    <button id="again" class="quiet">Three new ideas</button>
   </section>
 
   <section id="result" hidden>
     <div class="work">
       <img id="picture" alt="">
-      <div>
+      <div class="edit">
         <h2>Make it yours</h2>
         <label for="wish">What should change?</label>
-        <input id="wish" maxlength="400" placeholder="Make it sadder. Remove my name." autocomplete="off">
+        <input id="wish" maxlength="400" placeholder="Make it blue. Shorter first line." autocomplete="off">
         <div class="talk"><button id="mic3" class="mic" data-state="idle"><span></span>Say it</button><p class="status" id="mic3Status" role="status"></p></div>
         <div class="row"><button id="change">Change it</button><button id="undo" class="quiet" hidden>Undo</button></div>
         <p class="status" id="changeStatus" role="status"></p>
-        <button id="download" class="big">Download the picture</button>
+        <button id="download" class="big">Download the post</button>
         <p class="status">Check every word in it before you post.</p>
-      </div>
-    </div>
     <h2>Your caption</h2>
     <div class="pair"><label>Write it in<select id="postLanguage"><option value="en">English</option><option value="hinglish">Hinglish</option></select></label></div>
     <details><summary>Make it sound like me</summary><label>Paste two or three posts you wrote yourself<textarea id="samples" rows="4" maxlength="4000"></textarea></label></details>
@@ -71,9 +75,11 @@
     <label>For LinkedIn<textarea id="linkedin" rows="10"></textarea></label>
     <div class="row"><button id="copyLinkedin" class="quiet">Copy</button><a class="button quiet" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener">Open LinkedIn</a></div>
     <p class="status" id="copyStatus" role="status"></p>
+      </div>
+    </div>
   </section>
 </main>
-<footer><p>AI writes the ideas, the drawing and the captions, so check them. Your words, recordings and commits go to Sarvam’s models, and we don’t keep them. When you pick a picture we keep one line about what kind it was, with nothing personal, so nobody else gets the same one. Laawab is a hackathon entry, not a Sarvam product.</p></footer>
+<footer><p>AI writes the ideas, the layouts and the captions, so check them. Your words, recordings, pictures and commits go to Sarvam’s models, and we don’t keep them. When you pick a post we keep one line about what kind it was, with nothing personal, so nobody else gets the same one. Laawab is a hackathon entry, not a Sarvam product.</p></footer>
 <script type="module" src="logo.js"></script>
 <script type="module" src="make.js"></script>
 </body>

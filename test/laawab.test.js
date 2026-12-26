@@ -3,14 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { picture, script, seen, startGithub, startStub } from './stub-sarvam.js';
+import { poster, script, seen, startGithub, startStub } from './stub-sarvam.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'laawab-'));
 process.env.SARVAM_API_KEY = 'test'; process.env.DAILY_SHOW_LIMIT = '3'; process.env.ADMIN_KEY = 'boss';
 const { server } = await import('../server.js');
 const store = await import('../store.js');
 const { tidy } = await import('../writer.js');
-const { cleanSvg, inventedNumbers, readIdeas } = await import('../designer.js');
+const { inventedNumbers, readIdeas } = await import('../designer.js');
+const { cleanPoster, readPoster } = await import('../poster.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
@@ -93,52 +94,61 @@ test('drafts both posts from commits alone, with our tags and no others', async 
   assert.equal(out.x, 'One missing bracket cost me three hours.\n\n@SarvamAI @SarvamForDevs #SarvamYearEndHackathon');
   assert.equal(out.linkedin, 'I lost three hours to one bracket, and I looked everywhere else first.\n\nIt works now.\n\n#SarvamAI #SarvamYearEndHackathon #BuildInPublic');
   assert.deepEqual(out.plan, [{ format: 'The show, as a video', idea: 'Post the show and say which bracket it was.' }, { format: 'The comic, as four pictures', idea: 'Show the bug asking for rent.' }]);
-  const sent = JSON.parse(seen.at(-1).body.messages[1].content);
+  const sent = JSON.parse(seen.findLast((s) => s.body?.messages?.[0].content.includes('[LINKEDIN]')).body.messages[1].content);
   assert.deepEqual([sent.commits, sent.my_old_posts], [commits, 'I write short.']);
   assert.equal((await post('/api/posts', { commits: commits.slice(1), postLanguage: 'en' })).status, 400);
   assert.equal((await post('/api/posts', { commits, postLanguage: 'toString' })).status, 400);
 });
 
-test('lets only plain shapes through from a drawing', () => {
-  const svg = cleanSvg(picture);
-  assert.doesNotMatch(svg, /evil|script|steal|style|image|foreignObject|onclick|hello/);
-  assert.match(svg, /^<svg xmlns="[^"]+" viewBox="0 0 1080 1350"/);
-  assert.match(svg, /<circle [^>]*fill="#fc2"/); // a style attribute becomes plain attributes
-  assert.match(svg, /Bells “108” at 3 am/);
-  const shapes = '<rect/><rect/><rect/><rect/>';
-  for (const [bad, gone] of [['<a href="javascript:x()"><rect/></a>', 'javascript'], ['<use href="https://evil.example/#x"/>', 'evil'], ['<set attributeName="href" to="x"/>', '<set'], ['<g fill="u\\72l(//evil.example)"/>', 'evil'], ['<rect x="&quot; onload=&quot;x()"/>', 'onload="x'], ['<svg onload="x()"></svg>', 'onload'], ['<!--><script>x()</script>-->', '<script'], ['<g></text></g></svg><script>x()</script>', '<script']]) {
-    assert.ok(!cleanSvg(`<svg>${shapes}${bad}</svg>`).includes(gone), bad);
-  }
-  const uneven = cleanSvg(`<svg><g><g>${shapes}<text>a < b & c</text></svg>`);
-  assert.equal(uneven.match(/<g>/g).length, uneven.match(/<\/g>/g).length);
-  assert.throws(() => cleanSvg('Sorry, I cannot draw that.')); assert.throws(() => cleanSvg('<svg></svg>'));
+test('lets only known layers, colours and faces into a post', () => {
+  const out = readPoster(poster, false);
+  assert.deepEqual(out.layers.map((l) => l.type), ['word', 'text']); // no script, no broken shape, and no photo when none was added
+  assert.doesNotMatch(JSON.stringify(out), /evil|steal|Comic/);
+  assert.deepEqual(out.layers[0].cut, { font: 'Anybody', weight: 900, wide: 150 }); // the nearest cut that exists
+  assert.equal(out.layers[1].size, 38); // never too small for a phone
+  assert.deepEqual(cleanPoster(out), out); // a post that comes back from the browser stays the same
+  const photo = readPoster(poster, true).layers.find((l) => l.type === 'photo');
+  assert.ok(!('src' in photo)); assert.deepEqual(photo.crop, [0, 0, 1, 1]);
+  assert.throws(() => readPoster('Sorry, I cannot do that.')); assert.throws(() => cleanPoster({ layers: [{ type: 'box' }] }));
 });
 
 test('notices numbers that nobody mentioned', () => {
-  const svg = cleanSvg('<svg><rect/><rect/><rect/><text>6 loops, 3 am</text><text>108 bells</text></svg>');
-  assert.deepEqual(inventedNumbers(svg, { name: '', story: 'It went round six times at 3 am', commits: [], answer: '' }), ['The number 108 is not in the facts: remove it']);
+  const made = cleanPoster({ layers: [{ type: 'word', text: '6 loops' }, { type: 'text', text: '108 bells\nat 3 am' }] });
+  assert.deepEqual(inventedNumbers(made, { name: '', story: 'It went round six times at 3 am', commits: [], answer: '' }), ['The number 108 was never told to us: remove it']);
   assert.throws(() => readIdeas('no ideas today'));
 });
 
-test('asks one question, replaces ideas that were used before, and draws', async () => {
+test('asks one question, replaces ideas that were used before, repairs facts, and designs', async () => {
   const mine = { ...story, answer: 'My mother was awake.' };
   assert.equal((await (await post('/api/question', story)).json()).question, 'Who else was awake when the bracket broke?');
   await store.usePicture('a tin full of bells');
   const { ideas } = await (await post('/api/ideas', mine)).json();
-  assert.deepEqual(ideas.map((i) => i.kind), ['one huge tree', 'a washing line of numbers', 'a river of buttons']);
-  const drawn = await (await post('/api/draw', { ...mine, idea: ideas[0] })).json();
-  assert.deepEqual(drawn.faults, ['The number 108 is not in the facts: remove it', 'The font Kalam is not on Google Fonts: use another']);
-  assert.match(seen.findLast((s) => s.body?.messages?.[0].content.includes('works in SVG')).body.messages[1].content, /My mother was awake/);
-  assert.equal((await post('/api/draw', mine)).status, 400);
-  const again = { ...mine, idea: ideas[0], svg: drawn.svg, faults: drawn.faults, picture: card, wish: 'Make it 108 bells' };
-  const changed = await (await post('/api/redraw', again)).json();
+  assert.equal(ideas.length, 3); assert.ok(!ideas.some((i) => i.kind === 'a tin full of bells'));
+  assert.equal(ideas.find((i) => i.kind === 'one huge tree').small, 'I lost one bracket and looked for it all night.');
+  assert.equal(new Set(ideas.map((i) => i.form.split('PLACEMENT')[1])).size, 3); // three posts, three layouts
+  const made = await (await post('/api/design', { ...mine, idea: ideas[0] })).json();
+  assert.deepEqual(made.faults, ['The number 108 was never told to us: remove it', 'The face Anybody did not load: use another', 'The face Archivo did not load: use another']);
+  assert.match(seen.findLast((s) => s.body?.messages?.[0].content.includes('senior graphic designer')).body.messages[1].content, /My mother was awake/);
+  assert.equal((await post('/api/design', mine)).status, 400);
+  const again = { ...mine, idea: ideas[0], poster: made.poster, faults: made.faults, picture: card };
+  assert.deepEqual(await (await post('/api/review', again)).json(), { weak: true, claims: ['108 bells: nobody said it'], looks: ['too small'] });
+  const changed = await (await post('/api/redesign', { ...again, wish: 'Make it 108 bells' })).json();
   assert.ok(!changed.faults.some((f) => f.includes('108'))); // now they did mention it
-  assert.equal((await post('/api/redraw', { ...again, svg: 'nope' })).status, 400);
+  assert.equal((await post('/api/redesign', { ...again, poster: 'nope' })).status, 400);
   await post('/api/chosen', { idea: ideas[0] }); await store.load();
-  assert.deepEqual(store.usedPictures(), ['a tin full of bells', 'one huge tree']);
+  assert.deepEqual(store.usedPictures(), ['a tin full of bells', ideas[0].kind]);
   assert.deepEqual(await (await fetch(`${base}/api/hall`)).json(), []);
   const posts = await (await post('/api/posts', { ...mine, picture: ideas[0].form, postLanguage: 'en' })).json();
   assert.deepEqual(posts.plan, []);
+});
+
+test('shows the model their screenshot, and insists that a post built on it has it', async () => {
+  const mine = { ...story, photo: card }, idea = { line: 'yes', form: 'The chat', kind: 'PHOTO a cropped chat' };
+  const made = await (await post('/api/design', { ...mine, idea })).json();
+  assert.ok(made.poster.layers.some((l) => l.type === 'photo'));
+  assert.ok(Array.isArray(seen.findLast((s) => s.body?.messages?.[0].content.includes('senior graphic designer')).body.messages[1].content)); // words and a picture
+  assert.ok(!(await (await post('/api/design', { ...mine, idea: { ...idea, kind: 'type only' } })).json()).poster.layers.some((l) => l.type === 'photo'));
+  assert.equal((await post('/api/ideas', { ...story, photo: 'AAAA' })).status, 400);
 });
 
 test('stops at the daily limit and never serves files outside public', async () => {

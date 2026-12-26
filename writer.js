@@ -126,8 +126,8 @@ export const FORMATS = ['The show, as a video', 'The comic, as four pictures', '
 export async function writePosts(input) {
   const system = `You draft posts for a builder to share next to ${input.picture ? 'one picture, described in the_picture. The post adds what the picture leaves out and never describes it' : 'a funny video about their hackathon day'}. Write in first person, in ${POST_LANGUAGES[input.postLanguage]}.
 - Open with the most specific thing that happened, never with a greeting, "excited to share" or a question.
-- Use only what the builder told us and what the commits show. Do not invent results, numbers, users, feelings or lessons. If little happened, write a shorter post.
-- LinkedIn: what I tried, what broke, what fixed it or what is still broken. End on where it stands now.
+- Use only what the builder told us and what the commits show. Do not invent results, numbers, users, feelings or lessons. If little happened, write a shorter post. Do not work out durations or sums they did not give, and never correct yourself in the text.
+- LinkedIn: what I tried, what broke, what fixed it or what is still broken. End where their story ends. Say whether it is fixed only if they told us.
 - X: one moment, told like a friend would.
 ${input.formats.length ? `- plan: exactly ${input.formats.length} ideas, one for each of these posts in order: ${input.formats.join('; ')}. Each says in at most 18 words which part of this story to use. Start with a verb. Do not promise reach or results.` : '- plan: leave it empty.'}
 - No hashtags, no mentions, no emoji, no bullet lists.

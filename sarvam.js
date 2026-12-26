@@ -1,11 +1,16 @@
 // The Sarvam calls Laawab is made of. Plain fetch, no SDK, so each request is easy to read.
 async function call(path, init, timeoutMs = 30_000) {
   const base = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
-  const res = await fetch(base + path, {
+  const send = () => fetch(base + path, {
     ...init,
     headers: { 'api-subscription-key': process.env.SARVAM_API_KEY || '', ...init.headers },
     signal: AbortSignal.timeout(timeoutMs),
   });
+  let res = await send();
+  for (let wait = 1500; res.status === 429 && wait < 7000; wait *= 2) { // busy: give it a moment, twice longer each time
+    await new Promise((r) => { setTimeout(r, wait + Math.random() * 1000); });
+    res = await send();
+  }
   if (!res.ok) throw new Error(`Sarvam ${path} answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res.json();
 }
