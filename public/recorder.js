@@ -33,10 +33,10 @@ function toWav(chunks, fromRate) {
 export class Recorder {
   async open(ctx) {
     this.ctx = ctx;
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
     await ctx.audioWorklet.addModule('./recorder-worklet.js');
     this.node = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 0 });
-    ctx.createMediaStreamSource(this.stream).connect(this.node);
+    ctx.createMediaStreamSource(stream).connect(this.node);
   }
 
   /** Resolves with a WAV blob, or null if nobody spoke. `onLevel` gets 0 to 1 for the animation. */
@@ -71,6 +71,4 @@ export class Recorder {
   }
 
   stop() {}
-
-  close() { this.stream?.getTracks().forEach((t) => t.stop()); }
 }

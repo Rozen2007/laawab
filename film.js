@@ -5,7 +5,7 @@ import { write } from './sarvam.js';
 import { clean } from './writer.js';
 
 /** How a layer can come in. public/film.js knows how to draw each of them. */
-export const ENTRIES = ['cut', 'rise', 'slam', 'type', 'wipe', 'slide', 'grow'];
+const ENTRIES = ['cut', 'rise', 'slam', 'type', 'wipe', 'slide', 'grow'];
 const EXITS = ['cut', 'slide', 'fall'];
 /**
  * Sarvam's Bulbul voices we offer, by what they sound like. `flash` is the nearest voice of Bulbul v4 Flash, which has other voices for each language.

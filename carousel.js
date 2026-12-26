@@ -50,7 +50,7 @@ Answer with only the rows, in the same format: BIG WORDS | SMALL LINE | LAYOUT`,
 }
 
 /** The slides as posters, cleaned like any other. */
-export function readDeck(answer, count, hasPhoto) {
+function readDeck(answer, count, hasPhoto) {
   const given = readJson(answer).slides;
   if (!Array.isArray(given) || given.length < count) throw new Error('Some slides are missing.');
   return given.slice(0, count).map((s) => {

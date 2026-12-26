@@ -14,8 +14,8 @@ export const clean = (s, max) => {
 const facts = ({ name, story, commits, earlier }) => JSON.stringify({ project: name || '(no name given)', told_us: story, commits, ...seriesOf(earlier) });
 
 export const POST_LANGUAGES = { same: 'the language, the mix of languages and the alphabet that told_us is written in', en: 'plain English', hinglish: 'Hinglish in English letters, the way friends text' };
-export const X_TAGS = '@SarvamAI @SarvamForDevs #SarvamYearEndHackathon';
-export const LINKEDIN_TAGS = '#SarvamAI #SarvamYearEndHackathon #BuildInPublic';
+const X_TAGS = '@SarvamAI @SarvamForDevs #SarvamYearEndHackathon';
+const LINKEDIN_TAGS = '#SarvamAI #SarvamYearEndHackathon #BuildInPublic';
 /** How somebody talks, from what they said here and from posts they wrote before. Short notes that a person can read and change. */
 export const hearTone = ({ story, answer, samples }) => write(CHECKERS, `Somebody wants a post that sounds like them. Describe how they talk, so that another writer could pass for them in front of their friends. Look closely: what is theirs, and not what anybody would write?
 Notice: which languages they mix and where, long or short sentences, how they start and end one, capitals and punctuation, slang and pet words, how they joke or whether they do, how they handle something going wrong (shrug, drama, precision, anger), how formal they are.

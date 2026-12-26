@@ -1,6 +1,6 @@
 // Plays a film made of a post: flat scenes that move in time with a voice. Every frame depends only on the time, so what you see is what is saved.
 import { Camera, cues } from './camera.js';
-import { fitText, fitWord, H, loadFonts, other, render, W } from './paint.js';
+import { canvas, fitText, fitWord, H, loadFonts, other, render, W } from './paint.js';
 
 const LEAD = 0.2, HOLD = 2.4; // seconds before the first word, and on the finished post
 const LEAVES = 0.38, MOVE = 0.55; // how long something takes to become its place in the next scene
@@ -235,7 +235,7 @@ export function mend(scenes) {
 
 /** The end of every scene side by side, for a model to look at, and what we can measure ourselves. */
 export function board(scenes, photo, { name = 'Scene', done = scenes.length - 1 } = {}) { // done: the finished post, which is not judged again
-  const w = 360, h = w * H / W, c = Object.assign(document.createElement('canvas'), { width: scenes.length * (w + 12) + 12, height: h + 24 }), g = c.getContext('2d'), faults = [];
+  const w = 360, h = w * H / W, c = canvas(scenes.length * (w + 12) + 12, h + 24), g = c.getContext('2d'), faults = [];
   g.fillStyle = '#808080'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high';
   scenes.forEach((s, i) => {
     const made = render({ poster: { ...s, layers: s.layers.filter((l) => !l.off) } }, photo);

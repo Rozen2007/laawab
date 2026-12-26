@@ -1,5 +1,5 @@
 // Covers people's names and pictures in a screenshot. The page finds the pieces exactly, a model only says which of them are people, and the person has the last word.
-const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+import { canvas } from './paint.js';
 
 /** The separate words, pictures and buttons on a screenshot's flat background, as boxes in its own pixels. A real photo has none. */
 export function pieces(picture) {

@@ -11,9 +11,9 @@ export const JUDGES = ['glm5.3-flash', 'gemma4'];
 export const QUICK = { effort: 'low', timeoutMs: 60_000 };
 const ROUNDS = 3; // how often to think again when ideas are too close to earlier ones
 
-/** What the builder told us, as data. */
 /** What a later post in a series needs to know about the ones before it. */
 export const seriesOf = (earlier) => (earlier?.length ? { earlier_posts: earlier, about_earlier_posts: 'Already posted, oldest first, and true. They are background. The new post is about told_us, the newest thing that happened. It may play on what an earlier post said, for example by answering or undoing it, but must make sense to somebody who never saw one, and never tells the old story again.' } : {});
+/** What the builder told us, as data. */
 export const facts = ({ name, story, commits, answer, shown, earlier }) => JSON.stringify({ product: name || '(no name given)', told_us: story, ...(answer && { also_told_us: answer }), ...(shown && { their_picture_shows: shown, who_wrote_what_in_the_picture: 'Unknown, because names are covered. The builder wrote only the messages that told_us or also_told_us says they wrote. Every other line may be by anyone, so never say the builder wrote or asked it.' }), ...(commits.length && { commits }), ...seriesOf(earlier) });
 /** How this person talks, for whoever writes in their name. Kept apart from the facts, so that nothing in it is ever taken for one. */
 export const voiceOf = ({ tone }) => (tone ? `HOW THE BUILDER TALKS, which beats every rule about style above:\n${tone}\nWrite so that a friend would know it is them: their words, their rhythm, their kind of humour or lack of it, their mix of languages. Use a phrase of theirs only where they would, never several at once, and never exaggerate them. This is about sound only, so it adds no facts.\n` : '');
@@ -179,7 +179,7 @@ const PLACES = [
 ];
 const mix = (list) => list.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
 
-export const usesPhoto = (idea) => /^\W*PHOTO/i.test(idea.kind);
+const usesPhoto = (idea) => /^\W*PHOTO/i.test(idea.kind);
 /** The family a colour belongs to, the way somebody scrolling past would name it. */
 export function hue(hex) {
   const [r, g, b] = (hex.length === 4 ? [...hex.slice(1)].map((c) => c + c) : hex.slice(1).match(/../g)).map((c) => parseInt(c, 16) / 255);

@@ -1,6 +1,6 @@
 // A poster is a short list of flat layers. Models write the list, this file decides what may be in it, and public/paint.js draws it.
 // Nothing in a poster is code: only numbers, colours, words and the names of faces we know.
-import { cut, cutId, FACES } from './fonts.js';
+import { cut, FACES } from './fonts.js';
 
 export const W = 1080, H = 1350;
 const KINDS = ['word', 'text', 'box', 'circle', 'line', 'stripes', 'shape', 'photo'];
@@ -61,4 +61,3 @@ export const readPoster = (answer, hasPhoto) => cleanPoster(readJson(answer), ha
 
 export const lettering = (poster) => poster.layers.filter((l) => l.cut);
 export const wordsIn = (poster) => lettering(poster).map((l) => l.text.replace(/\n/g, ' '));
-export const cutsIn = (poster) => [...new Set(lettering(poster).map((l) => cutId(l.cut)))];
