@@ -6,6 +6,7 @@ import { clean } from './writer.js';
 
 /** How a layer can come in. public/film.js knows how to draw each of them. */
 export const ENTRIES = ['cut', 'rise', 'slam', 'type', 'wipe', 'slide', 'grow'];
+const EXITS = ['cut', 'slide', 'fall'];
 /** Sarvam's Bulbul voices we offer, by what they sound like. */
 export const NARRATORS = {
   dry: { is: 'Dry and calm, a man', voice: { speaker: 'rahul', pace: 1.02 } },
@@ -22,8 +23,9 @@ const MOST = 6;
 /** Rows of "what is said in English | the same in the chosen language | what is on screen". */
 export function readLines(answer) {
   const lines = answer.split('\n').map((row) => row.replace(/\*\*/g, '').split('|').map((c) => c.trim())).map((c) => (c[0] === '' ? c.slice(1) : c))
-    .filter((c) => c.length >= 3 && !/^(?:english|[-: ]+)$/i.test(c[0])).map(([english, say, screen]) => ({ english: clean(english.replace(/^\W*\d+[.)]\s*/, ''), 160), say: clean(say, 200), screen: clean(screen, 300) })).filter((l) => l.english && l.say);
+    .filter((c) => c.length >= 3 && !/^(?:english|[-: ]+)$/i.test(c[0])).map(([english, say, screen]) => ({ english: clean(english.replace(/^\W*\d+[.)]\s*/, ''), 200), say: clean(say, 200), screen: clean(screen, 300) })).filter((l) => l.english && l.say);
   if (lines.length < 3) throw new Error('The film came back too short.');
+  if (lines.some((l) => l.english.split(' ').length > 22)) throw new Error('A line is too long to say.');
   return lines.length > MOST ? [...lines.slice(0, MOST - 1), lines.at(-1)] : lines;
 }
 
@@ -31,10 +33,12 @@ export function readLines(answer) {
 export async function writeLines(input, idea, language) {
   const system = `You write very short films for builders to post: 12 to 20 seconds, one voice, no music, and only lettering on screen. The builder already has a finished post. The film tells how it came to that, and its last frame IS that post.
 - 4 or 5 lines, first person, spoken by the builder like a friend telling it over chai: dry, exact, funny because it is true. 4 to 12 words each, at most 45 words in all.
+- It is about ONE thing that happened: the one in the post. Leave out everything else they told us, even if it is good.
 - Line 1 stops somebody scrolling: the strangest true thing, stated flatly. Never a greeting, a question, or "so".
 - Every next line makes it worse or turns it. Leave out whatever can be left out.
 - The last line is said over the finished post. It does not read the post aloud: it is the dry afterthought that makes the post land. It is the funniest line, and it is short.
 - A stranger who does not code has to follow every line.
+- No dashes. Say "4:17" and other numbers the way people say them.
 - Use only what the builder told us. No new number, time, person, reply, feeling or result.
 - SCREEN is what is seen during that line. It is lettering that ACTS: one to four of the words that matter, or a number or a time from the story, and what happens to them as they are said. The words are the actors, so there are no pictures, icons or symbols of things. Ways to act: counted up one by one, repeated until it hurts, shrinking to nothing, falling over, shoved off the page by the next word, struck out by a thick line, stretched as long as the wait was, left alone on an empty page, a word swapped for its opposite. Choose what the line MEANS, use a different way for each line, and let one word stay on from one line into the next while its meaning changes.
 ${IGNORE}
@@ -45,6 +49,7 @@ the line in English | the same line as it is spoken, in ${LANGUAGES[language]}, 
   return write(JUDGES, `You are the script editor of a very short film. You get everything the builder told us and the lines. Return the lines, corrected:
 - Take out every number, time, person, reply or result they did not tell us. Irony, understatement and treating the app as if it had a will are fine.
 - Each line is a natural spoken sentence, and follows from the one before it.
+- If a line is about something else that happened, and not about what is in the post, cut it.
 - If a line explains the joke or only repeats another line, cut it. Keep at least 4 lines and keep their order. If a line is right, copy it exactly.
 - The second column says the same as the first, naturally, in ${LANGUAGES[language]}, in its native script.
 - The third column must not show a fact they did not tell us either.
@@ -53,8 +58,10 @@ Answer with only the rows, in the same format: English | spoken | SCREEN`, `${gi
 }
 
 const MOTION = `Every layer also says how it comes in:
-- "on": the exact word or words of that scene's English line during which it appears, copied from the line. Leave it out for what is there from the first moment.
+- "on": the ONE word of that scene's English line at which it appears, copied from the line. The main word appears early in the line. Leave it out for what is there from the first moment.
 - "enter": ${ENTRIES.join(', ')}. cut: it is simply there. rise: the words come up from behind their own baseline. slam: big words land hard. type: words appear one after another as they are spoken. wipe: uncovered from left to right. slide: comes in from the nearest edge. grow: a shape grows from nothing.
+- "strike": a word of the line at which a thick bar goes through this lettering. Always use this to strike something out, never a line of your own.
+- "off": a word of the line at which this layer goes, and "leave": cut, slide or fall. Use it when one word takes the place of another: give both the same place, and let the first go when the second comes. A word can also fall over and be gone.
 - "id": a short name. A layer with the same id in the next scene is the SAME thing: it moves, turns, resizes and changes colour smoothly into its new place. This is the most beautiful thing you can do, so at least one thing carries over at every cut, and the last scene can carry over into the finished post through the ids you see there.
 A layer with "repeat" appears one copy at a time, which is how you count.`;
 
@@ -68,13 +75,15 @@ const word = (v, max) => (typeof v === 'string' ? clean(v, max) : '');
 export function cleanScene(scene, hasPhoto) {
   const layers = (Array.isArray(scene?.layers) ? scene.layers : []).slice(0, 20).flatMap((l) => {
     const made = cleanLayer(l, hasPhoto);
-    return made ? [{ ...made, id: word(l.id, 30), on: word(l.on, 60), enter: ENTRIES.includes(l.enter) ? l.enter : 'cut' }] : [];
+    if (made?.type === 'text') made.size = Math.max(made.size, 60); // a film is watched on a phone, at a glance
+    if (made?.type === 'word') made.h = Math.max(made.h, 60);
+    return made ? [{ ...made, id: word(l.id, 30), on: word(l.on, 60), off: word(l.off, 60), strike: made.cut ? word(l.strike, 60) : '', enter: ENTRIES.includes(l.enter) ? l.enter : 'cut', leave: EXITS.includes(l.leave) ? l.leave : 'cut' }] : [];
   });
   if (!layers.length) throw new Error('A scene is empty.');
   return { paper: /^#[\da-f]{6}$/i.test(scene.paper) ? scene.paper : '#ffffff', layers };
 }
 /** The finished post as the last scene. Its layers are named, so that earlier scenes can turn into them. */
-export const lastScene = (poster) => ({ paper: poster.paper, layers: poster.layers.map((l, i) => ({ ...l, id: `post${i + 1}`, on: '', enter: 'cut' })) });
+export const lastScene = (poster) => ({ paper: poster.paper, layers: poster.layers.map((l, i) => ({ ...l, id: `post${i + 1}`, on: '', off: '', strike: '', enter: 'cut', leave: 'cut' })) });
 
 const studio = (hasPhoto, faces) => `You are the motion designer of a small studio known for flat, quiet, exact kinetic typography. Lay out the scenes of a very short film. Each scene is one flat page, held while one line is spoken.
 ${LAYERS.replace('Answer with one JSON object: {"paper": "#hex", "layers": [...]}, at most 26 layers', 'Each scene is {"paper": "#hex", "layers": [...]}, at most 12 layers')}${hasPhoto ? PHOTO : ''}
@@ -84,7 +93,7 @@ ${MOTION}
 - The film belongs to the finished post: the same faces and the same few colours. The paper may change to another of its colours once, when the story turns.
 - The lettering is the picture. Each scene is one to four words, a number or a time, set so that the layout does what the line says: size is importance, distance is time, repetition is count, a gap is what is missing. The main word is enormous: it fills most of the width, or stands nearly as tall as the page. A small word is small on purpose, against a lot of empty paper.
 - Every scene has a clearly different composition: one word filling the page, then the same word tiny in a corner, then rows of it, then two sizes against each other, then one turned on its side.
-- Shapes only help the words: one thick bar that strikes a word out, one dot, one rule. Never a drawing, an icon, a bell, a clock, a phone, a lock, a ring that stands for something, or a caption of the whole spoken line.
+- Shapes only help the words: one dot, one rule, a block of colour. Never a drawing, an icon, a bell, a clock, a phone, a lock, a ring that stands for something, or a caption of the whole spoken line.
 - Words are whole and inside the page with a margin of 56, unless one is cropped on purpose. Nothing collides.
 - Do not give away the finished post before the last scene.
 - No fact that is not in the lines.

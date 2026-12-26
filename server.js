@@ -177,7 +177,7 @@ const routes = {
       scenes = await fixScenes(lines, poster, { scenes: old, picture: jpeg(input.picture), faults: (Array.isArray(input.faults) ? input.faults : []).slice(0, 16).map((f) => text(f, 260)), hasPhoto });
     } else scenes = await drawScenes(given, lines, poster, hasPhoto);
     const all = [...scenes, lastScene(poster)], { fonts, missing } = await fontsFor(all.flatMap(lettering));
-    return { scenes: all, fonts, faults: [...scenes.flatMap((s, i) => inventedNumbers(s, given).map((f) => `Scene ${i + 1}: ${f}`)), ...missing.map((f) => `The face ${f} did not load: use another`)] };
+    return { scenes: all, fonts, faults: [...scenes.flatMap((s, i) => inventedNumbers(s, given, { layers: scenes.flatMap((o) => o.layers) }).map((f) => `Scene ${i + 1}: ${f}`)), ...missing.map((f) => `The face ${f} did not load: use another`)] };
   },
 
   /** The voice of a film, one clip for each line. */

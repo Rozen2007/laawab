@@ -64,6 +64,21 @@
         <p class="status" id="changeStatus" role="status"></p>
         <button id="download" class="big">Download the post</button>
         <p class="status">Check every word in it before you post.</p>
+    <h2>Make it a film</h2>
+        <p>A voice tells how it happened, the words act it out, and it ends on your post.</p>
+        <div class="pair"><label>Spoken in<select id="filmLanguage"></select></label><label>Voice<select id="filmVoice"></select></label></div>
+        <button id="shoot" class="big">Make the film</button>
+        <p class="status" id="filmStatus" role="status">About half a minute to make, and up to 25 seconds long.</p>
+        <div id="filmBox" hidden>
+          <canvas id="film" role="img" aria-label="Your film"></canvas>
+          <div class="row"><button id="playFilm">Play</button><button id="saveFilm" class="quiet">Save the video</button></div>
+          <p class="status" id="saveStatus" role="status"></p>
+          <details><summary>Change what is said</summary>
+            <label>One line for each scene<textarea id="spoken" rows="6" maxlength="1400"></textarea></label>
+            <button id="revoice" class="quiet">Say it this way</button>
+            <p class="status" id="spokenStatus" role="status">The words on screen stay the same.</p>
+          </details>
+        </div>
     <h2>Your caption</h2>
     <div class="pair"><label>Write it in<select id="postLanguage"><option value="en">English</option><option value="hinglish">Hinglish</option></select></label></div>
     <details><summary>Make it sound like me</summary><label>Paste two or three posts you wrote yourself<textarea id="samples" rows="4" maxlength="4000"></textarea></label></details>
@@ -79,7 +94,7 @@
     </div>
   </section>
 </main>
-<footer><p>AI writes the ideas, the layouts and the captions, so check them. Your words, recordings, pictures and commits go to Sarvam’s models (a screenshot goes once uncovered, to find the names), and we don’t keep them. When you pick a post we keep one line about what kind it was, with nothing personal, so nobody else gets the same one. Laawab is a hackathon entry, not a Sarvam product.</p></footer>
+<footer><p>AI writes the ideas, the layouts, the films and the captions, and speaks the films, so check them. Your words, recordings, pictures and commits go to Sarvam’s models (a screenshot goes once uncovered, to find the names), and we don’t keep them. When you pick a post we keep one line about what kind it was, with nothing personal, so nobody else gets the same one. Laawab is a hackathon entry, not a Sarvam product.</p></footer>
 <script type="module" src="logo.js"></script>
 <script type="module" src="make.js"></script>
 </body>

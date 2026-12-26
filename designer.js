@@ -262,7 +262,7 @@ ${EXAMPLE}
 
 Answer with only the JSON.`, `FACTS\n${facts(input)}\n\nIDEA\n${direction(idea)}`, (a) => {
     const poster = readPoster(a, hasPhoto);
-    if (hasPhoto && !poster.layers.some((l) => l.type === 'photo' && l.w >= 900 && l.h >= 320)) throw new Error('The picture was left out, or too small.');
+    if (hasPhoto && !poster.layers.some((l) => l.type === 'photo' && l.w >= 640 && l.h >= 320)) throw new Error('The picture was left out, or too small.');
     return settle(poster, idea);
   }, { ...DRAWING, ...(hasPhoto && { picture: input.photo }) });
 }
@@ -295,10 +295,11 @@ VERDICT | GOOD if a good designer would sign it, FIXABLE if moving or resizing t
 
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 /** Numbers in the post that nobody told us, in digits or in words. One and two are left out: they are everyday words, not claims. */
-export function inventedNumbers(poster, input) {
+export function inventedNumbers(poster, input, all = poster) {
   const told = facts(input).toLowerCase();
   const known = new Set([...(told.match(/\d+/g) ?? []), ...Object.entries(NUMBERS).filter(([w]) => new RegExp(`\\b${w}\\b`).test(told)).map(([, n]) => String(n))]);
   const words = wordsIn(poster).join(' ').toLowerCase();
+  for (let n = 1; new RegExp(`\\b${n}\\b`).test(wordsIn(all).join(' ')); n++) if ([...known].some((k) => Number(k) <= 12 && Number(k) >= n)) known.add(String(n)); // counting up to a number they told us is not a claim
   const spelled = Object.entries(NUMBERS).filter(([w, n]) => n > 2 && !known.has(String(n)) && new RegExp(`\\b${w}\\b`).test(words)).map(([w]) => w);
   return [...new Set([...(words.match(/\d+/g) ?? []).filter((n) => !known.has(n)), ...spelled])].map((n) => `The number ${n} was never told to us: remove it`);
 }
