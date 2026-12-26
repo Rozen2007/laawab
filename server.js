@@ -2,8 +2,8 @@ import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
-import { askOne, design, findIdeas, inventedNumbers, readPicture, redesign, review } from './designer.js';
-import { fontsFor } from './fonts.js';
+import { askOne, design, findIdeas, inventedNumbers, looksLike, lookOf, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
+import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
 import { listen, speak } from './sarvam.js';
 import { cleanPoster, lettering } from './poster.js';
@@ -86,6 +86,8 @@ async function voiceAll(lines, language, you) {
 
 function ideaOf(given) {
   const idea = Object.fromEntries(['line', 'small', 'form', 'look', 'moment', 'kind'].map((k) => [k, text(given?.[k], 900)]));
+  idea.mood = Object.hasOwn(MOODS, given?.mood) ? given.mood : 'loud';
+  idea.faces = (Array.isArray(given?.faces) ? given.faces : []).filter((f) => typeof f === 'string' && Object.hasOwn(FACES, f)).slice(0, 4);
   if (!idea.line || !idea.form || !idea.kind) throw new HttpError(400, 'Please pick an idea first.');
   return idea;
 }
@@ -95,9 +97,9 @@ function posterOf(given) {
 }
 
 /** A post as the browser needs it: its layers, its fonts, and anything we can already tell is wrong. */
-async function finished(poster, given) {
+async function finished(poster, given, idea) {
   const { fonts, missing } = await fontsFor(lettering(poster));
-  return { poster, fonts, faults: [...inventedNumbers(poster, given), ...missing.map((f) => `The face ${f} did not load: use another`)] };
+  return { poster, fonts, faults: [...inventedNumbers(poster, given), ...(idea ? looksLike(poster, idea, store.usedPictures()) : []), ...missing.map((f) => `The face ${f} did not load: use another`)] };
 }
 
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && b.length > 0 && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -136,7 +138,7 @@ const routes = {
     const input = await bodyJson(req);
     const given = material(input), idea = ideaOf(input.idea);
     spend('pictures', pictureLimit());
-    return finished(await design(given, idea), given);
+    return finished(await design(given, idea), given, idea);
   },
 
   /** Corrects a post from how it really looked in the browser, or changes it as the person asked. */
@@ -147,7 +149,7 @@ const routes = {
     spend('pictures', pictureLimit());
     // What the person asks for is also something they told us, so a number in it is not invented.
     const told = wish ? { ...given, answer: `${given.answer} ${wish}`.trim() } : given;
-    return finished(await redesign(told, idea, { poster, faults, wish, picture: jpeg(input.picture), hasPhoto: input.hasPhoto === true }), told);
+    return finished(await redesign(told, idea, { poster, faults, wish, picture: jpeg(input.picture), hasPhoto: input.hasPhoto === true }), told, wish ? null : idea);
   },
 
   /** Says what is untrue or badly designed in a post, from how it really looked in the browser. */
@@ -158,11 +160,19 @@ const routes = {
     return review(given, idea, { poster, picture: jpeg(input.picture) });
   },
 
+  /** Says which numbered marks on a screenshot are people's names or pictures, so that the browser can cover them. */
+  async 'POST /api/names'({ req }) {
+    const { picture, count } = await bodyJson(req);
+    spend('calls', callLimit());
+    return { marks: await nameMarks(jpeg(picture), Math.max(1, Math.min(200, Math.trunc(Number(count)) || 1))) };
+  },
+
   /** Remembers the kind of post somebody chose, so nobody else gets the same one. */
   async 'POST /api/chosen'({ req }) {
-    const { kind } = ideaOf((await bodyJson(req)).idea);
+    const input = await bodyJson(req), idea = ideaOf(input.idea);
+    const look = input.poster ? ` ${lookOf(posterOf(input.poster), idea)}` : '';
     spend('calls', callLimit());
-    await store.usePicture(kind.replace(/\s+/g, ' ').slice(0, 110));
+    await store.usePicture(idea.kind.replace(/[\s[\]]+/g, ' ').slice(0, 110) + look);
     return {};
   },
 

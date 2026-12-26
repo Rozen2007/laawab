@@ -92,8 +92,24 @@ function other(g, l, photo) {
   if (l.type === 'photo' && photo) placePhoto(g, l, photo);
 }
 
+/** Models are poor at coordinates. When a crop holds an empty stretch of a screenshot, it slides sideways to where the words are. */
+function aim(photo, [cx, cy, cw, ch]) {
+  const w = 240, h = 160, c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true }), wide = Math.max(1, Math.round(cw * w));
+  if (wide >= w) return [cx, cy, cw, ch];
+  g.drawImage(photo, 0, cy * photo.height, photo.width, ch * photo.height, 0, 0, w, h);
+  const { data } = g.getImageData(0, 0, w, h), ink = Array(w).fill(0);
+  // Ink is where the brightness changes from one pixel to the next: panels and long rules hardly count.
+  for (let y = 0; y < h; y++) for (let x = 1; x < w; x++) { const i = (y * w + x) * 4; if (Math.abs(data[i] - data[i - 4]) + Math.abs(data[i + 1] - data[i - 3]) + Math.abs(data[i + 2] - data[i - 2]) > 60) ink[x]++; }
+  const held = (from) => ink.slice(from, from + wide).reduce((a, b) => a + b, 0), starts = Array.from({ length: w - wide + 1 }, (_, i) => i);
+  const now = Math.min(w - wide, Math.round(cx * w)), best = starts.reduce((a, b) => (held(b) > held(a) ? b : a), 0);
+  if (held(now) >= held(best) * 0.35) return [cx, cy, cw, ch];
+  const near = starts.filter((s) => held(s) >= held(best) * 0.9).reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a), best); // no further than it has to
+  return [near / w, cy, cw, ch];
+}
+
 /** Finds what is on a flat background, such as the messages in a screenshot. Returns null for a real photo, which has no flat background. */
-function subject(photo, [cx, cy, cw, ch]) {
+function subject(photo, crop) {
+  const [cx, cy, cw, ch] = aim(photo, crop);
   const sx = cx * photo.width, sy = cy * photo.height, sw = cw * photo.width, sh = ch * photo.height;
   const w = 240, h = Math.max(20, Math.min(400, Math.round(w * sh / sw))), c = canvas(w, h), s = c.getContext('2d', { willReadFrequently: true });
   s.drawImage(photo, sx, sy, sw, sh, 0, 0, w, h);
@@ -108,12 +124,40 @@ function subject(photo, [cx, cy, cw, ch]) {
     if (!on.length || on.length > w * 0.9) continue; // a rule across the whole width is not the subject
     rows[y] = on.length; for (const x of on) cols[x]++;
   }
-  const x0 = cols.findIndex(Boolean), x1 = cols.findLastIndex(Boolean), y0 = rows.findIndex(Boolean), y1 = rows.findLastIndex(Boolean);
+  // A lone badge or side bar far from the rest is not the subject: keep the group of columns with the most in it.
+  const groups = [];
+  cols.forEach((n, x) => { if (!n) return; const g = groups.at(-1); if (g && x - g.to <= w * 0.1) { g.to = x; g.ink += n; } else groups.push({ from: x, to: x, ink: n }); });
+  const { from: x0, to: x1 } = groups.sort((a, b) => b.ink - a.ink)[0] ?? { from: -1, to: -1 };
+  const y0 = rows.findIndex(Boolean), y1 = rows.findLastIndex(Boolean);
   if (x0 < 0 || y0 < 0) return null;
+  // Nothing is cut in half: if the crop goes through a line of text or a picture, it moves to the nearest gap.
+  const gap = (from, step, most) => { // rows of the whole picture, at the crop's width
+    const strip = canvas(w, 1), g = strip.getContext('2d', { willReadFrequently: true });
+    for (let i = 0; i < most; i++) {
+      const row = from + step * i;
+      if (row < 0 || row >= photo.height) return Math.max(0, Math.min(photo.height, row));
+      g.drawImage(photo, sx, row, sw, 1, 0, 0, w, 1);
+      const d = g.getImageData(0, 0, w, 1).data; let on = 0;
+      for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - back[0]) + Math.abs(d[k + 1] - back[1]) + Math.abs(d[k + 2] - back[2]) > 60) on++;
+      if (!on || on > w * 0.9) return row;
+    }
+    return from;
+  };
+  const top = y0 <= 1 ? Math.round(gap(Math.round(sy), -1, photo.height * 0.12)) : sy, end = y1 >= h - 2 ? Math.round(gap(Math.round(sy + sh), 1, photo.height * 0.12)) : sy + sh;
+  // The same on the left, where a chat has its pictures.
+  let left = sx;
+  if (x0 <= 1 && sx > 0) {
+    const reach = Math.min(sx, photo.width * 0.08), n = Math.max(1, Math.round(reach)), side = canvas(n, 200), g2 = side.getContext('2d', { willReadFrequently: true });
+    g2.drawImage(photo, sx - n, top, n, end - top, 0, 0, n, 200);
+    const d = g2.getImageData(0, 0, n, 200).data;
+    for (let k = n - 1; k >= 0; k--) { let on = 0; for (let r = 0; r < 200; r++) { const p = (r * n + k) * 4; if (Math.abs(d[p] - back[0]) + Math.abs(d[p + 1] - back[1]) + Math.abs(d[p + 2] - back[2]) > 60) on++; } if (on < 3) { left = sx - n + k; break; } }
+  }
   // The real colour of the background, from a pixel that has it.
   let color = back;
   for (let i = 0; i < data.length; i += 4) if (((data[i] >> 3 << 10) | (data[i + 1] >> 3 << 5) | (data[i + 2] >> 3)) === flat) { color = [data[i], data[i + 1], data[i + 2]]; break; }
-  return { x: sx + x0 / w * sw, y: sy + y0 / h * sh, w: (x1 - x0 + 1) / w * sw, h: (y1 - y0 + 1) / h * sh, color: `rgb(${color})`, crop: [sx, sy, sw, sh] };
+  const at = top < sy ? top : sy + y0 / h * sh, to = end > sy + sh ? end : sy + (y1 + 1) / h * sh;
+  const from = left < sx ? left : sx + x0 / w * sw;
+  return { x: from, y: at, w: sx + (x1 + 1) / w * sw - from, h: to - at, color: `rgb(${color})`, crop: [left, top, sx + sw - left, end - top] };
 }
 
 /** Shows the chosen part of a picture as large as its frame allows. It is only ever cropped and enlarged, never stretched or changed. */
@@ -151,7 +195,27 @@ const around = (l, r) => { // the upright box around a turned one
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
 
-/** Draws the poster at 1080 by 1350 and says what a stranger would find hard to read. */
+const inside = (a, b, by = 0) => a.x >= b.x + by && a.y >= b.y + by && a.x + a.w <= b.x + b.w - by && a.y + a.h <= b.y + b.h - by;
+/** The small things a designer sees at once: words on a rule or a border, and words that line up with nothing. */
+function* finish(seen) {
+  const words = seen.filter((s) => !s.solid && !s.turn && !s.bleed), things = seen.filter((s) => s.solid && !s.turn);
+  for (const s of words) {
+    const { r } = s;
+    for (const t of things) {
+      const x = Math.min(r.x + r.w, t.r.x + t.r.w) - Math.max(r.x, t.r.x), y = Math.min(r.y + r.h, t.r.y + t.r.h) - Math.max(r.y, t.r.y);
+      if (x < 4) continue;
+      if (t.type === 'line') {
+        const middle = (t.r.y + t.r.h / 2 - r.y) / r.h; // a rule through the middle is a word crossed out on purpose
+        if (y > -6 && !(t.r.w > t.r.h && middle > 0.35 && middle < 0.7)) yield `${s.name} sits on a rule: leave at least 20 between them`;
+      } else if (t.type === 'box' && s.size < 170 && y > 0 && !inside(r, t.r, 12) && (t.line || !(r.x <= t.r.x && r.y <= t.r.y && r.x + r.w >= t.r.x + t.r.w && r.y + r.h >= t.r.y + t.r.h))) yield `${s.name} runs over the edge of a box, or touches its border: put it well inside or well outside`;
+    }
+    if (s.size > 120 || things.some((t) => t.type === 'box' && t.r.w < W * 0.95 && inside(r, t.r))) continue; // words in a box belong to the box
+    const lines = [56, W - 56, W / 2, ...seen.filter((o) => o !== s && !o.turn).flatMap((o) => [o.r.x, o.r.x + o.r.w, o.r.x + o.r.w / 2])];
+    if (![r.x, r.x + r.w, r.x + r.w / 2].some((mine) => lines.some((l) => Math.abs(l - mine) < 9))) yield `${s.name} lines up with nothing: give it the same left edge, right edge or centre as the other words`;
+  }
+}
+
+/** Draws the poster at 1080 by 1350 and says what a stranger would find hard to read (faults) and what only a designer would mind (polish). */
 export function render({ poster }, photo) {
   const c = canvas(W, H), g = c.getContext('2d');
   const faults = new Set(), seen = [];
@@ -161,7 +225,7 @@ export function render({ poster }, photo) {
       const at = { ...l, x: l.x + l.dx * i, y: l.y + l.dy * i };
       const turned = () => { g.translate(at.x + at.w / 2, at.y + at.h / 2); g.rotate(at.turn * Math.PI / 180); g.translate(-at.x - at.w / 2, -at.y - at.h / 2); };
       g.save();
-      if (!l.cut) { if (at.turn) turned(); other(g, at, photo); g.restore(); seen.push({ n, solid: true, name: `the ${l.type}`, r: around(at, at), full: at.w * at.h > W * H * 0.2 || l.type === 'stripes' || l.line > 0 }); continue; }
+      if (!l.cut) { if (at.turn) turned(); other(g, at, photo); g.restore(); seen.push({ n, solid: true, type: l.type, line: l.line, turn: at.turn, r: l.type === 'line' ? (at.w >= at.h ? { ...at, h: l.line } : { ...at, w: l.line }) : around(at, at) }); continue; }
       const made = l.type === 'word' ? fitWord(at) : fitText(at), r = at.turn ? around(at, made) : made, name = `"${l.text.replace(/\n/g, ' ').slice(0, 40)}"`;
       const clear = contrast(g, r, l.color);
       if (at.turn) turned();
@@ -177,12 +241,16 @@ export function render({ poster }, photo) {
         const ox = Math.min(o.r.x + o.r.w, r.x + r.w) - Math.max(o.r.x, r.x), oy = Math.min(o.r.y + o.r.h, r.y + r.h) - Math.max(o.r.y, r.y);
         if (ox > 6 && oy > 6 && at.turn % 90 === 0 && (o.turn ?? 0) % 90 === 0) faults.add(`${name} runs into ${o.name}`);
       }
-      seen.push({ n, r, name, turn: at.turn });
+      seen.push({ n, r, name, turn: at.turn, size: made.size, bleed: l.bleed });
     }
   }
   // Something solid drawn later on top of words hides them.
+  for (const l of photo ? poster.layers.filter((l) => l.type === 'photo') : []) { // a wide strip of a screenshot in a tall frame ends up tiny
+    const found = subject(photo, l.crop), edge = Math.min(56, l.w * 0.08);
+    if (found && (l.w - edge * 2) / found.w * found.h < (l.h - edge * 2) * 0.45) faults.add(`The screenshot is too small to read: crop it to a narrower part, at most ${Math.max(0.1, l.crop[2] * 0.5).toFixed(2)} wide, that holds only the lines that matter`);
+  }
   poster.layers.forEach((l, n) => { if (l.cut || (l.line && l.type !== 'shape') || l.type === 'line' || l.type === 'stripes') return; const b = around(l, l); for (const s of seen) if (!s.solid && s.n < n) { const ox = Math.min(b.x + b.w, s.r.x + s.r.w) - Math.max(b.x, s.r.x), oy = Math.min(b.y + b.h, s.r.y + s.r.h) - Math.max(b.y, s.r.y); if (ox > 0 && oy > 0 && ox * oy > s.r.w * s.r.h * 0.08) faults.add(`${s.name} has a ${l.type} drawn over it: move that off the words or take it out`); } });
-  return { canvas: c, faults: [...faults].slice(0, 10) };
+  return { canvas: c, faults: [...faults].slice(0, 10), polish: [...new Set(finish(seen))].slice(0, 6) };
 }
 
 export function resize(from, width) {
