@@ -1,14 +1,16 @@
 # Laawab
 
-*Bawaal, backwards. Your build was a bawaal. Make it laawab.*
+**Your build was a bawaal. Make it laawab.**
 
-**No two products are the same. Why do their posts look the same?**
+Your build is a series. Laawab writes the next episode.
 
-Laawab turns what happened while you were building into a post that could only be yours. You say what you made and what went wrong. The post takes its shape from that moment, not from a template.
+Laawab turns what happened while you were building into a post that could only be yours. You say what you made and what went wrong. The post takes its shape from that moment, not from a template, so no two look the same.
+
+The name is *bawaal*, which means chaos, read backwards. *Laawab* means brilliant.
 
 Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 
-> **Where it stands, 26 December 2026.** The first version works: it performs your build story as a short comedy, and drafts your posts. The new version, where every post gets its own design, is being tested and is not in this code yet. Below, solid boxes work today and dashed boxes are planned.
+> **Where it stands, 26 December 2026.** Two things work: a single picture designed from your story, with its caption, and a comedy show performed by your bugs. Videos and carousels designed the same way are planned. Below, yellow boxes work today and dashed boxes are planned.
 
 ## How you use it
 
@@ -29,29 +31,30 @@ flowchart TD
     J --> K["Download it, with drafts<br/>for X and LinkedIn"]
     K --> L["You post it yourself"]
 
-    B --> S["Today: a comedy show<br/>performed by your bugs"]
+    B --> S["Or a comedy show<br/>performed by your bugs"]
     S --> T["Save as a video<br/>or four pictures"]
     T --> M["Drafts for X and LinkedIn"]
     M --> L
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
     classDef next fill:#ffffff,stroke:#b3172b,color:#2a0a10,stroke-dasharray:6 4
-    class A,B,S,T,M,L now
-    class C,D,E,F,G,H,I,J,K next
+    class A,B,C,D,E,F,G,J,K,L,S,T,M now
+    class H,I next
 ```
 
-Yellow works today. Dashed is planned, in this order: single image, video with voices, carousel, then a series of posts if there is time.
+Dashed is planned, in this order: video with voices, carousel, then a series of posts if there is time.
 
 ## How it is built
 
 ```mermaid
 flowchart LR
     subgraph browser["Your browser"]
-        UI["Page: story, commits, drafts<br/>app.js"]
+        UI["Picture page: story, ideas, changes, captions<br/>make.js, story.js"]
+        SHOWUI["Comedy show page<br/>show.js"]
         MIC["Microphone to WAV<br/>recorder.js"]
         STAGE["Stage: draws the show, plays the voices,<br/>saves video and pictures<br/>stage.js"]
         LS[("localStorage<br/>keys to take your shows down")]
-        FRAME["Locked frame that shows<br/>AI-made designs, no scripts"]
+        FRAME["Shows, measures and saves drawings<br/>as images, never as live code<br/>picture.js"]
     end
     subgraph server["Node 22 server, no packages"]
         API["API, input checks, daily limits<br/>server.js"]
@@ -59,21 +62,25 @@ flowchart LR
         SARV["Sarvam calls<br/>sarvam.js"]
         GH["Commit reader<br/>github.js"]
         MEM[("Memory<br/>unshared shows, about 2 hours")]
-        DESIGN["Designer: ideas, similarity check,<br/>makes and checks each picture"]
+        DESIGN["Question, ideas, similarity check,<br/>drawing, and cleaning its code<br/>designer.js"]
     end
     subgraph sarvam["Sarvam AI"]
         STT["Saaras v4<br/>speech to text"]
-        LLM["Token Factory<br/>GLM 5.3 Flash, DeepSeek V4.1 Flash, Gemma 4"]
+        LLM["Token Factory<br/>GLM 5.3, GLM 5.3 Flash,<br/>DeepSeek V4.1 Flash, Gemma 4"]
         TTS["Bulbul v3<br/>text to speech"]
     end
     DISK[("Disk<br/>only shows hung in the hall<br/>store.js")]
-    PAST[("Short descriptions<br/>of past designs")]
+    PAST[("Disk<br/>one line per kind of picture used<br/>store.js")]
+    FONTS["Google Fonts<br/>fonts.js"]
     HUB["GitHub API<br/>public commits"]
 
     MIC --> UI
+    MIC --> SHOWUI
     UI --> API
-    UI --> STAGE
-    UI --> LS
+    UI --> FRAME
+    SHOWUI --> API
+    SHOWUI --> STAGE
+    SHOWUI --> LS
     API --> WRITER --> SARV
     API --> SARV
     API --> GH --> HUB
@@ -82,20 +89,26 @@ flowchart LR
     SARV --> STT
     SARV --> LLM
     SARV --> TTS
-    API -.-> DESIGN
-    DESIGN -.-> SARV
-    DESIGN -.-> PAST
-    API -.-> FRAME
+    API --> DESIGN --> SARV
+    API --> PAST
+    API --> FONTS
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
-    classDef next fill:#ffffff,stroke:#b3172b,color:#2a0a10,stroke-dasharray:6 4
-    class UI,MIC,STAGE,LS,API,WRITER,SARV,GH,MEM,STT,LLM,TTS,DISK,HUB now
-    class FRAME,DESIGN,PAST next
+    class UI,SHOWUI,MIC,STAGE,LS,FRAME,API,WRITER,SARV,GH,MEM,DESIGN,STT,LLM,TTS,DISK,PAST,FONTS,HUB now
 ```
 
 The Sarvam key stays on the server and is never sent to the browser.
 
-## What works today
+## A picture from your own story
+
+1. Say what you built and what happened. It asks you one question to find the odd little detail.
+2. You get three ideas, each from a moment in your story and never from the kind of product. Ideas that look like a picture Laawab has already made are thrown out and replaced.
+3. All three are drawn. Your browser measures each drawing for text that is cut off, overlapping or too small, the server looks for numbers you never mentioned, and a second model looks at the result and corrects it.
+4. Pick one, change it by talking ("make it sadder"), and download it with captions for X and LinkedIn.
+
+A model writes each drawing as code, so Laawab treats it as a stranger's code. Only known shapes and plain attributes get through, nothing in it can point outside the picture, and the browser shows it as an image, where scripts cannot run.
+
+## The comedy show
 
 ![A card on stage with The Bug, The API Key and The Deadline](docs/stage.png)
 
@@ -114,6 +127,8 @@ Your photo is never changed or animated. The card moves, not the face.
 |---|---|---|
 | Saaras v4 | Turns the spoken story into text | `sarvam.js`, `listen` |
 | Bulbul v3 | Gives each character its own voice, pitch and pace | `sarvam.js`, `speak` |
+| GLM 5.3 (Token Factory) | Finds the ideas and draws the pictures | `designer.js`, `findIdeas`, `draw` |
+| GLM 5.3 Flash (Token Factory) | Asks the question, spots ideas that are too alike, looks at drawings and corrects them | `designer.js`, `askOne`, `redraw` |
 | GLM 5.3 Flash (Token Factory), with DeepSeek V4.1 Flash and Gemma 4 as understudies | Writes the play, the post drafts and the daily ideas | `writer.js`, `writeShow`, `writePosts` |
 | Gemma 4 (Token Factory) | Reads the name and track printed on the card | `writer.js`, `readCard` |
 
@@ -129,12 +144,16 @@ node --env-file=.env server.js
 npm test               # uses a stand-in for Sarvam, no key needed
 ```
 
-Without a key you can still hang your card and watch a silent sample.
+Without a key you can still open the comedy show, hang your card and watch a silent sample.
 
 ## Privacy
 
-Your card, recording, story, commits and sample posts go to Sarvam's models to make the show. A finished show stays in the server's memory for about two hours, so you can hang it. Nothing is saved to disk unless you hang it. Then the card picture, title, name, track, captions and voices are kept, and anyone can see them. The browser that hung it can take it down, which deletes the files. `ADMIN_KEY` can take down any show.
+Your story, recordings, commits, sample posts and card go to Sarvam's models. Pictures are not kept. When you pick one, a single line about what kind of picture it was goes on a list, so the next person gets something else. The model is told to leave out names and anything personal. Google Fonts is told which letters a picture uses, sorted, and not the words.
+
+For the comedy show, a finished show stays in the server's memory for about two hours, so you can hang it. Nothing is saved to disk unless you hang it. Then the card picture, title, name, track, captions and voices are kept, and anyone can see them. The browser that hung it can take it down, which deletes the files. `ADMIN_KEY` can take down any show.
 
 ## What has been checked
 
-Scripts, post drafts, speech to text and voices have been run against the real Sarvam API, with a script and a voice in all 11 languages. Nobody has checked yet how natural each language sounds. A show takes about 15 to 35 seconds to write and voice. The browser tests use a stand-in for Sarvam. Still to check: real Studio cards, real GitHub repos and phones. Scripts can still slip in a detail you never mentioned, so watch the show before you post it.
+Pictures have been made with the real models from made-up stories, and the whole page has been used in Chrome with them. Drawings take about 15 to 35 seconds each, and corrections add up to half a minute. Quality still varies: some drawings are strong, some are plain, and a wrong word can slip in, so read every word before you post. Phones have not been tested.
+
+For the show, scripts, post drafts, speech to text and voices have been run against the real Sarvam API, with a script and a voice in all 11 languages. Nobody has checked yet how natural each language sounds. A show takes about 15 to 35 seconds to write and voice. The browser tests use a stand-in for Sarvam. Still to check: real Studio cards, real GitHub repos and phones. Scripts can still slip in a detail you never mentioned, so watch the show before you post it.

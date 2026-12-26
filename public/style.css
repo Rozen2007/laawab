@@ -35,8 +35,8 @@ button:disabled{opacity:.5;cursor:default}
 .drop input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
 .status{font-size:15px;color:#6b3f33;margin:8px 0 0!important;min-height:1.45em}.status.bad{color:var(--red);font-weight:700}
 .talk{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:12px}.talk .status{flex:1 1 200px;margin:0!important}
-#mic span{width:16px;height:16px;border-radius:50%;background:var(--paper);margin-right:10px;transform:scale(calc(1 + var(--level,0)))}
-#mic[data-state=listening]{background:#0b7a75}#mic[data-state=listening] span{background:var(--sun)}
+.mic span{width:16px;height:16px;border-radius:50%;background:var(--paper);margin-right:10px;transform:scale(calc(1 + var(--level,0)))}
+.mic[data-state=listening]{background:#0b7a75}.mic[data-state=listening] span{background:var(--sun)}
 .tick{display:flex;gap:10px;align-items:center;margin-bottom:10px}.tick input{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:var(--red)}
 footer{background:var(--deep)}footer p{margin-block:0;padding-block:18px 28px;font-size:15px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:26px;padding-block:34px 60px}

@@ -27,7 +27,7 @@ const FORMAT = `TITLE: a funny name of at most 5 words, in English letters
 who | beat | the line in English letters, the way people type on WhatsApp | the same line in the native script of the language, for the voice actor`;
 const BEATS = ['normal', 'cut_in', 'pause'];
 
-const clean = (s, max) => {
+export const clean = (s, max) => {
   const text = String(s ?? '').replace(/\s+/g, ' ').trim();
   return text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
 };
@@ -123,12 +123,12 @@ export const FORMATS = ['The show, as a video', 'The comic, as four pictures', '
 
 /** Drafts for the person to edit. The tags are added here, so the model can neither forget nor invent them. */
 export async function writePosts(input) {
-  const system = `You draft posts for a builder to share next to a funny video about their hackathon day. Write in first person, in ${POST_LANGUAGES[input.postLanguage]}.
+  const system = `You draft posts for a builder to share next to ${input.picture ? 'one picture, described in the_picture. The post adds what the picture leaves out and never describes it' : 'a funny video about their hackathon day'}. Write in first person, in ${POST_LANGUAGES[input.postLanguage]}.
 - Open with the most specific thing that happened, never with a greeting, "excited to share" or a question.
 - Use only what the builder told us and what the commits show. Do not invent results, numbers, users, feelings or lessons. If little happened, write a shorter post.
 - LinkedIn: what I tried, what broke, what fixed it or what is still broken. End on where it stands now.
 - X: one moment, told like a friend would.
-- plan: exactly ${input.formats.length} ideas, one for each of these posts in order: ${input.formats.join('; ')}. Each says in at most 18 words which part of this story to use. Start with a verb. Do not promise reach or results.
+${input.formats.length ? `- plan: exactly ${input.formats.length} ideas, one for each of these posts in order: ${input.formats.join('; ')}. Each says in at most 18 words which part of this story to use. Start with a verb. Do not promise reach or results.` : '- plan: leave it empty.'}
 - No hashtags, no mentions, no emoji, no bullet lists.
 - Never include a password, key, phone number or email.
 ${input.samples ? 'my_old_posts shows how this person writes. Match their sentence length, words and tone. Do not reuse their facts.' : 'Sound like a person typing, not a press release.'}
@@ -141,7 +141,7 @@ the post for X, at most 190 characters
 the post for LinkedIn, 60 to 150 words, in short paragraphs with a blank line between them
 [PLAN]
 one idea per row, with no numbers or dashes`;
-  const material = { ...JSON.parse(facts(input)), ...(input.samples && { my_old_posts: input.samples }) };
+  const material = { ...JSON.parse(facts(input)), ...(input.picture && { the_picture: input.picture }), ...(input.samples && { my_old_posts: input.samples }) };
   const bare = (t) => t.replace(/(^|\s)[#@][\p{L}\p{N}_]+/gu, '$1').replace(/\*\*/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   return write(WRITERS, system, JSON.stringify(material), (answer) => {
     const part = (name) => bare(new RegExp(`\\[${name}\\]([\\s\\S]*?)(?=\\[(?:X|LINKEDIN|PLAN)\\]|$)`, 'i').exec(answer)?.[1] ?? '');

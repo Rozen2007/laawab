@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { script, seen, startGithub, startStub } from './stub-sarvam.js';
+import { picture, script, seen, startGithub, startStub } from './stub-sarvam.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'laawab-'));
 process.env.SARVAM_API_KEY = 'test'; process.env.DAILY_SHOW_LIMIT = '3'; process.env.ADMIN_KEY = 'boss';
 const { server } = await import('../server.js');
 const store = await import('../store.js');
 const { tidy } = await import('../writer.js');
+const { cleanSvg, inventedNumbers, readIdeas } = await import('../designer.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
@@ -18,7 +19,7 @@ const post = (p, body, headers = { 'Content-Type': 'application/json' }) => fetc
 const story = { name: 'Asha', track: 'Post More Online', story: 'I hunted a bug until 3 am and it was one missing bracket.', language: 'hi-IN', voice: 'light' };
 
 before(async () => {
-  stub = await startStub('bXAz'); process.env.SARVAM_BASE_URL = stub.url;
+  stub = await startStub('bXAz'); process.env.SARVAM_BASE_URL = stub.url; process.env.FONTS_BASE_URL = `${stub.url}/fonts`;
   github = await startGithub(); process.env.GITHUB_BASE_URL = github.url;
   await new Promise((r) => server.listen(0, r)); base = `http://localhost:${server.address().port}`;
 });
@@ -98,9 +99,52 @@ test('drafts both posts from commits alone, with our tags and no others', async 
   assert.equal((await post('/api/posts', { commits, postLanguage: 'toString' })).status, 400);
 });
 
+test('lets only plain shapes through from a drawing', () => {
+  const svg = cleanSvg(picture);
+  assert.doesNotMatch(svg, /evil|script|steal|style|image|foreignObject|onclick|hello/);
+  assert.match(svg, /^<svg xmlns="[^"]+" viewBox="0 0 1080 1350"/);
+  assert.match(svg, /<circle [^>]*fill="#fc2"/); // a style attribute becomes plain attributes
+  assert.match(svg, /Bells “108” at 3 am/);
+  const shapes = '<rect/><rect/><rect/><rect/>';
+  for (const [bad, gone] of [['<a href="javascript:x()"><rect/></a>', 'javascript'], ['<use href="https://evil.example/#x"/>', 'evil'], ['<set attributeName="href" to="x"/>', '<set'], ['<g fill="u\\72l(//evil.example)"/>', 'evil'], ['<rect x="&quot; onload=&quot;x()"/>', 'onload="x'], ['<svg onload="x()"></svg>', 'onload'], ['<!--><script>x()</script>-->', '<script'], ['<g></text></g></svg><script>x()</script>', '<script']]) {
+    assert.ok(!cleanSvg(`<svg>${shapes}${bad}</svg>`).includes(gone), bad);
+  }
+  const uneven = cleanSvg(`<svg><g><g>${shapes}<text>a < b & c</text></svg>`);
+  assert.equal(uneven.match(/<g>/g).length, uneven.match(/<\/g>/g).length);
+  assert.throws(() => cleanSvg('Sorry, I cannot draw that.')); assert.throws(() => cleanSvg('<svg></svg>'));
+});
+
+test('notices numbers that nobody mentioned', () => {
+  const svg = cleanSvg('<svg><rect/><rect/><rect/><text>6 loops, 3 am</text><text>108 bells</text></svg>');
+  assert.deepEqual(inventedNumbers(svg, { name: '', story: 'It went round six times at 3 am', commits: [], answer: '' }), ['The number 108 is not in the facts: remove it']);
+  assert.throws(() => readIdeas('no ideas today'));
+});
+
+test('asks one question, replaces ideas that were used before, and draws', async () => {
+  const mine = { ...story, answer: 'My mother was awake.' };
+  assert.equal((await (await post('/api/question', story)).json()).question, 'Who else was awake when the bracket broke?');
+  await store.usePicture('a tin full of bells');
+  const { ideas } = await (await post('/api/ideas', mine)).json();
+  assert.deepEqual(ideas.map((i) => i.kind), ['one huge tree', 'a washing line of numbers', 'a river of buttons']);
+  const drawn = await (await post('/api/draw', { ...mine, idea: ideas[0] })).json();
+  assert.deepEqual(drawn.faults, ['The number 108 is not in the facts: remove it', 'The font Kalam is not on Google Fonts: use another']);
+  assert.match(seen.findLast((s) => s.body?.messages?.[0].content.includes('works in SVG')).body.messages[1].content, /My mother was awake/);
+  assert.equal((await post('/api/draw', mine)).status, 400);
+  const again = { ...mine, idea: ideas[0], svg: drawn.svg, faults: drawn.faults, picture: card, wish: 'Make it 108 bells' };
+  const changed = await (await post('/api/redraw', again)).json();
+  assert.ok(!changed.faults.some((f) => f.includes('108'))); // now they did mention it
+  assert.equal((await post('/api/redraw', { ...again, svg: 'nope' })).status, 400);
+  await post('/api/chosen', { idea: ideas[0] }); await store.load();
+  assert.deepEqual(store.usedPictures(), ['a tin full of bells', 'one huge tree']);
+  assert.deepEqual(await (await fetch(`${base}/api/hall`)).json(), []);
+  const posts = await (await post('/api/posts', { ...mine, picture: ideas[0].form, postLanguage: 'en' })).json();
+  assert.deepEqual(posts.plan, []);
+});
+
 test('stops at the daily limit and never serves files outside public', async () => {
   await post('/api/show', story); await post('/api/show', story);
   assert.equal((await post('/api/show', story)).status, 429);
   assert.equal((await fetch(`${base}/..%2fpackage.json`)).status, 404);
   assert.match(await (await fetch(`${base}/hall`)).text(), /The hall/);
+  assert.match(await (await fetch(`${base}/show`)).text(), /Raise the curtain/);
 });

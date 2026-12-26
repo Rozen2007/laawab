@@ -13,15 +13,31 @@ export const script = { title: 'Teen Baje Ka Bracket', lines: [
   { who: 'you', beat: 'pause', say: 'बस एक bracket था।', caption: 'Bas ek bracket tha.' },
 ] };
 
+export const picture = `Here you go:
+<svg viewBox="0 0 1080 1350"><style>@import url(https://evil.example/x.css)</style><script>steal()</script>
+<rect width="1080" height="1350" fill="#123" onclick="steal()"/><circle cx="500" cy="500" r="200" style="fill:#fc2;behavior:url(https://evil.example)"/>
+<image href="https://evil.example/pixel.png"/><path d="M0 0L9 9" fill="url(https://evil.example/#a)"/><foreignObject><div>hello</div></foreignObject>
+<text x="90" y="900" font-size="80" font-family="Kalam, cursive">Bells &ldquo;108&rdquo; at 3 am</text></svg>`;
+const idea = (n, kind) => `**FORM:** Picture number ${n}\nMOMENT: You heard it.\nLOOK: Blue\nWORDS: Bells\nKIND: ${kind}`;
+// What the design prompts get back, by a phrase in each prompt.
+const answers = [
+  ['Ask the one question', '"Who else was awake when the bracket broke?"'],
+  ['Already used. Do not suggest', [idea(4, 'a kite caught on a tower'), idea(5, 'a river of buttons'), idea(6, 'a dog asleep on cables')].join('\n\n')],
+  ['You are a creative director', [idea(1, 'a tin full of bells'), idea(2, 'one huge tree'), idea(3, 'a washing line of numbers')].join('\n\n')],
+  ['You stop social pictures', 'A | CLOSE | same tin\nB | OK | \nC | OK | '],
+  ['works in SVG', picture],
+];
+
 export async function startStub(audio) {
   const server = http.createServer(async (req, res) => {
+    if (req.url.startsWith('/fonts/')) return res.writeHead(400).end(); // as Google answers for a font it does not have
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const raw = Buffer.concat(chunks);
     const body = req.headers['content-type'].startsWith('application/json') ? JSON.parse(raw) : raw.toString('latin1');
     seen.push({ path: req.url, body });
-    const words = body.model === 'gemma4' ? 'Here it is:\n```json\n{"name": "Asha Rao", "handle": "@asha", "track": "post more online"}\n```' : body.messages?.[0].content.includes('[LINKEDIN]') ? `[X]\n${drafts.x}\n[LINKEDIN]\n${drafts.linkedin}\n[PLAN]\n${drafts.plan.map((i) => `- ${i}`).join('\n')}`
-      : body.model === 'glm5.3-flash' ? 'TITLE: cut o' : `**TITLE: ${script.title}**\n\n${script.lines.map((l) => `${l.who} | ${l.beat ?? 'normal'} | ${l.caption} | ${l.say}`).join('\n')}`;
+    const words = answers.find(([mark]) => body.messages?.[0].content.includes?.(mark))?.[1] ?? (body.model === 'gemma4' ? 'Here it is:\n```json\n{"name": "Asha Rao", "handle": "@asha", "track": "post more online"}\n```' : body.messages?.[0].content.includes('[LINKEDIN]') ? `[X]\n${drafts.x}\n[LINKEDIN]\n${drafts.linkedin}\n[PLAN]\n${drafts.plan.map((i) => `- ${i}`).join('\n')}`
+      : body.model === 'glm5.3-flash' ? 'TITLE: cut o' : `**TITLE: ${script.title}**\n\n${script.lines.map((l) => `${l.who} | ${l.beat ?? 'normal'} | ${l.caption} | ${l.say}`).join('\n')}`);
     const out = req.url === '/speech-to-text' ? { transcript: 'Raat teen baje tak bug mila hi nahin, phir dekha bracket band nahin tha.', language_code: 'hi-IN' }
       : req.url === '/text-to-speech' ? { audios: [audio] } : { choices: [{ message: { content: words } }] };
     res.writeHead(200, { 'Content-Type': 'application/json' });
