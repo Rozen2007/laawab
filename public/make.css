@@ -58,9 +58,10 @@ details{margin:10px 0 24px}summary{font-weight:700;cursor:pointer;min-height:44p
 footer{background:var(--ink);color:#fff}footer{padding-block:32px 40px}footer p{margin:0 0 12px;font-size:16px;max-width:75ch}footer details{margin-inline:max(20px,4vw)}footer details p{padding-inline:0}footer summary{font-size:16px;margin-bottom:12px}
 #example{background:var(--field)}#example>h3{margin-top:56px}#example .told p{font-size:21px;max-width:44ch}#exampleCaption{white-space:pre-line}#example h3{max-width:26ch}
 .told{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,72px);align-items:start}.told h3{margin-top:28px}
-#example select{background-color:#fff;max-width:340px}#exampleFilm{display:block;width:100%;max-width:480px;height:auto;background:#fff}
+#example select{background-color:#fff;max-width:340px}#exampleFilm,#exampleRecap{display:block;width:100%;max-width:480px;height:auto;background:#fff}
 .strip{display:flex;gap:16px;overflow-x:auto;padding-bottom:12px;margin-bottom:32px}.strip img{display:block;flex:none;width:min(72%,340px);height:auto}
 #episodes{display:flex;gap:12px;list-style:none;margin:0;padding:0}#episodes li{flex:0 1 108px}#episodes img{display:block;width:100%;height:auto}#episodes small{display:block;font-size:16px;color:var(--soft);margin-top:6px}
+#recap>*{max-width:560px}#recap #film{margin-top:24px}
 #shelf{margin-bottom:36px}#shelf h2{font-size:30px;margin-bottom:16px}
 @media(max-width:820px){.told{grid-template-columns:minmax(0,1fr)}.start,.work{grid-template-columns:minmax(0,1fr)}.example,#picture{position:static}.example{max-height:none}#ideas{grid-template-columns:minmax(0,1fr);max-width:440px}}
 .status + button{margin-top:14px}

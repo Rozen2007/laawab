@@ -31,15 +31,16 @@ const LETTERS = {
   'hi-IN': 'Devanagari', 'mr-IN': 'Devanagari', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati', 'kn-IN': 'Kannada', 'ml-IN': 'Malayalam', 'od-IN': 'Oriya', 'pa-IN': 'Gurmukhi', 'ta-IN': 'Tamil', 'te-IN': 'Telugu',
 };
 /** What goes in the spoken column. */
-const spokenIn = (language) => (LETTERS[language] ? `the way a native speaker would really say it to a friend, in ${LANGUAGES[language]}, with correct grammar and gender, not translated word by word. Its words are in ${LETTERS[language]} letters, never spelled out in English letters${language === 'hi-IN' ? ' (मेरे app ने, not "mere app ne")' : ''}. Only names and words people really say in English stay in English letters` : 'exactly the same English line again');
+export const spokenIn = (language) => (LETTERS[language] ? `the way a native speaker would really say it to a friend, in ${LANGUAGES[language]}, with correct grammar and gender, not translated word by word. Its words are in ${LETTERS[language]} letters, never spelled out in English letters${language === 'hi-IN' ? ' (मेरे app ने, not "mere app ne")' : ''}. Only names and words people really say in English stay in English letters` : 'exactly the same English line again');
 /** Refuses lines that a voice would stumble over. */
 const ROMAN = /\b(?:main|maine|mera|mere|meri|hai|hain|nahi|nahin|aur|phir|kiya|gaya|tha|thi|bhi|kya|ka|ki|ke|ko)\b/i;
-const sayable = (language) => (answer) => {
-  const lines = readLines(answer), own = LETTERS[language] && new RegExp(`\\p{Script=${LETTERS[language]}}`, 'gu');
+export function inOwnLetters(lines, language) {
+  const own = LETTERS[language] && new RegExp(`\\p{Script=${LETTERS[language]}}`, 'gu');
   if (!own) return lines.map((l) => ({ ...l, say: l.english }));
   if (lines.some((l) => (l.say.match(own)?.length ?? 0) < l.say.replace(/[^\p{L}\p{M}]/gu, '').length * 0.3 || (language === 'hi-IN' && ROMAN.test(l.say)))) throw new Error('The spoken lines are not in their own letters.');
   return lines;
-};
+}
+const sayable = (language) => (answer) => inOwnLetters(readLines(answer), language);
 const MOST = 6;
 
 /** Rows of "what is said in English | the same in the chosen language | what is on screen". */

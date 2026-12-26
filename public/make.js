@@ -4,6 +4,7 @@ import { board, Film, mend } from './film.js';
 import { canvas, jpeg, loadFonts, render, resize } from './paint.js';
 import { pdf } from './pdf.js';
 import { photo, photoIn, withPhoto } from './photo.js';
+import { recapOf } from './recap.js';
 import { earlier, episodes, forget, keep, when } from './series.js';
 import { useExample } from './example.js';
 import { api, commitsPicked, listenTo, press, readCommits, record, save, say } from './story.js';
@@ -67,16 +68,18 @@ async function make(story, idea, tell) {
 
 async function pick(idea, made, card) {
   document.querySelectorAll('.idea').forEach((c) => c.setAttribute('aria-pressed', c === card));
-  chosen = { idea, ...made }; before = [];
+  chosen = { idea, ...made, id: `${born}-${round}` }; before = [];
   $('filmBox').hidden = $('deckBox').hidden = true; film?.stop(); reel = null; slides = null;
-  put(); open('result');
-  keep({ id: `${born}-${round}`, name: $('name').value.trim() || going || 'My project', story: [$('story').value, $('answer').value].filter(Boolean).join(' '), line: idea.line, canvas: made.canvas });
+  place('voiceHere', 'filmHere'); put(); offerRecap(project()); $('recap').hidden = $('openRecap').hidden; open('result');
   api('chosen', { idea, poster: made.poster }).catch(() => {}); // only makes the next person's ideas more different
   await draft().catch((err) => say('draftStatus', err.message, true));
 }
 const picture = (made, alt) => Object.assign(new Image(), { src: made.canvas.toDataURL('image/png'), alt });
+const project = () => $('name').value.trim() || going || 'My project';
+/** Shows the post, and keeps it as the newest episode of its series. */
 function put() {
   $('picture').src = chosen.canvas.toDataURL('image/png'); $('picture').alt = `${chosen.idea.line}. ${chosen.idea.small}`; $('undo').hidden = !before.length;
+  keep({ id: chosen.id, name: project(), story: [$('story').value, $('answer').value].filter(Boolean).join(' '), line: chosen.idea.line, small: chosen.idea.small, poster: chosen.poster, canvas: chosen.canvas });
 }
 
 /** How they talk, heard once for each story. Without it the posts still work, only plainer. */
@@ -134,7 +137,7 @@ press('change', 'changeStatus', async () => {
   say('changeStatus', 'Changing it');
   const story = material(), next = await improve({ ...story, answer: `${story.answer} ${wish}`.trim() }, from.idea, from, wish);
   if (chosen !== from) return; // they picked another one meanwhile
-  before.push(from); chosen = { idea: from.idea, ...next };
+  before.push(from); chosen = { idea: from.idea, ...next, id: from.id };
   put(); slides = null; $('deckBox').hidden = true; $('wish').value = ''; say('changeStatus', next.claims.length ? `Done, but check this. ${next.claims[0]}` : 'Done. Is that better?', next.claims.length > 0);
 });
 $('undo').onclick = () => { chosen = before.pop(); put(); slides = null; $('deckBox').hidden = true; say('changeStatus', 'Back to the one before.'); };
@@ -143,7 +146,8 @@ press('download', 'changeStatus', async () => {
   save(file, 'laawab.png'); say('changeStatus', 'Saved.');
 });
 
-// The film of the post they picked.
+// The film of the post they picked, or a recap of several. There is one player, and it goes where it is needed.
+const place = (voice, box) => { $(voice).append($('voiceChoice')); $(box).append($('filmBox')); };
 let film = null, reel = null; // the player, and what it plays: { of, lines, audio, scenes, fonts, language }
 let mine = null; // their own voice: { mine, proof }. It lives only in this page
 const inVoice = (voice) => (voice === 'mine' ? { voice, ...mine } : { voice });
@@ -152,7 +156,7 @@ const VOICES = () => ({ language: $('filmLanguage').value, ...inVoice($('filmVoi
 async function shoot() {
   const from = chosen, story = material(), { language, voice } = VOICES(), hasPhoto = photoIn(from.poster);
   needVoice(voice);
-  $('filmBox').hidden = true; film?.stop();
+  $('filmBox').hidden = true; film?.stop(); place('voiceHere', 'filmHere');
   say('filmStatus', 'Writing what is said');
   const { lines } = await api('film/lines', { ...story, idea: from.idea, language });
   say('filmStatus', 'Recording the voice and laying out the scenes');
@@ -176,13 +180,18 @@ async function shoot() {
     } catch { break; } // the film we have is still a film
   }
   if (chosen !== from) return; // they picked or changed the post meanwhile
-  reel = { lines, audio, proof, dubs: {}, scenes: mend(best.scenes), fonts: best.fonts, photo: photo?.full, language };
+  await show({ lines, audio, proof, scenes: mend(best.scenes), fonts: best.fonts, photo: photo?.full, language });
+  say('filmStatus', 'Watch it once before you post. Every word was written by AI.');
+}
+async function show(made) {
+  reel = { ...made, dubs: {} };
   film ??= new Film($('film'));
   await film.load(reel); showHeard();
-  $('spoken').value = lines.map((l) => l.say).join('\n');
-  $('filmBox').hidden = false; say('filmStatus', 'Watch it once before you post. Every word was written by AI.'); say('saveStatus', '');
+  $('spoken').value = reel.lines.map((l) => l.say).join('\n');
+  $('filmBox').hidden = false; for (const id of ['saveStatus', 'dubStatus', 'spokenStatus']) say(id, NOTES[id]);
   $('film').scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
+const NOTES = { saveStatus: '', dubStatus: $('dubStatus').textContent, spokenStatus: $('spokenStatus').textContent };
 press('shoot', 'filmStatus', shoot);
 $('playFilm').onclick = $('film').onclick = async () => {
   if (film.halt) return film.stop();
@@ -208,6 +217,29 @@ press('revoice', 'spokenStatus', async () => {
   const { audio, proof } = await api('film/voice', { lines, language: was.language, ...inVoice($('filmVoice').value) });
   if (reel !== was) return;
   reel = { ...was, lines, audio, proof, dubs: {} }; await film.load(reel); showHeard(); say('spokenStatus', 'Done. Press play.');
+});
+
+// "Previously on...": the last posts of a series as one film. The posts are played as they are, so only the voice-over is written.
+let recapped = null; // the project it is about
+function offerRecap(name) {
+  recapped = name; const many = name ? episodes().filter((e) => e.name === name).length : 0;
+  $('recapTitle').textContent = !name || name === 'My project' ? 'Previously' : `Previously on ${name}`;
+  $('openRecap').hidden = many < 2; if (many < 2) $('recap').hidden = true;
+}
+$('openRecap').onclick = () => { if ($('result').hidden) place('recapVoice', 'recapFilm'); open('recap'); };
+press('makeRecap', 'recapStatus', async () => {
+  const { language, voice } = VOICES(), title = recapped === 'My project' ? '' : recapped;
+  needVoice(voice);
+  film?.stop(); $('filmBox').hidden = true; reel = null; place($('result').hidden ? 'recapVoice' : 'voiceHere', 'recapFilm');
+  const { scenes, told, shown } = recapOf(episodes().filter((e) => e.name === recapped), title, language), of = recapped;
+  say('recapStatus', 'Writing the story so far');
+  const { lines: rows, fonts } = await api('film/recap', { name: title, tone: $('tone').value, language, posts: shown.map((e) => ({ told_us: e.story, post_says: [e.line, e.small].filter(Boolean).join(' ') })), scenes: scenes.filter((s) => !s.picture).map(({ paper, layers }) => ({ paper, layers })) });
+  const lines = told.map((row) => (typeof row === 'number' ? rows[row] : row));
+  say('recapStatus', 'Recording the voice');
+  const [{ audio, proof }] = await Promise.all([api('film/voice', { lines, language, ...inVoice(voice) }), loadFonts(fonts), ...scenes.map(async (s) => { if (s.picture) { const image = Object.assign(new Image(), { src: s.picture }); await image.decode(); s.picture = image; } })]);
+  if (of !== recapped || reel) return; // they went on to something else meanwhile
+  await show({ lines, audio, proof, scenes, fonts, language });
+  say('recapStatus', 'Watch it once before you post. The voice-over was written by AI from what you told Laawab.');
 });
 
 // The film's voice in other languages, by Content Studio.
@@ -314,7 +346,7 @@ for (const [button, from, status] of [['copyX', 'x', 'copyStatus'], ['copyLinked
 const born = Date.now();
 function shelf(name) {
   going = name;
-  $('shelf').hidden = !name; $('why').hidden = Boolean(name);
+  offerRecap(name); $('shelf').hidden = !name; $('why').hidden = Boolean(name);
   $('ask').textContent = name ? 'What happened since?' : 'What are you building, and what happened?';
   if (!name) { $('name').value = ''; return; }
   $('name').value = name === 'My project' ? '' : name;

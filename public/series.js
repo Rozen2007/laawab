@@ -7,12 +7,11 @@ const write = (all) => { try { localStorage.setItem(KEY, JSON.stringify(all)); }
 
 export const episodes = read;
 export const forget = () => { try { localStorage.removeItem(KEY); } catch { /* nothing was kept */ } };
-/** Keeps a post. Picking another one from the same three replaces it. */
-export function keep({ id, name, story, line, canvas }) {
-  const small = blank(216, 270);
-  small.getContext('2d').drawImage(canvas, 0, 0, 216, 270);
+/** Keeps a post: its layout, so that a recap can play it, or a larger picture of it if it holds a photo, which we don't keep by itself. Picking another one from the same three replaces it. */
+export function keep({ id, name, story, line, small, poster, canvas }) {
+  const drawn = (w, h) => { const c = blank(w, h); c.getContext('2d').drawImage(canvas, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.8); }, photo = poster.layers.some((l) => l.type === 'photo');
   const all = read(), was = all.find((e) => e.id === id);
-  write([...all.filter((e) => e.id !== id), { id, at: was?.at ?? Date.now(), name, story: story.slice(0, 700), line, picture: small.toDataURL('image/jpeg', 0.8) }].slice(-MOST));
+  write([...all.filter((e) => e.id !== id), { id, at: was?.at ?? Date.now(), name, story: story.slice(0, 700), line, small, picture: drawn(216, 270), ...(photo ? { large: drawn(720, 900) } : { poster }) }].slice(-MOST));
 }
 
 const day = (t) => new Date(t).setHours(0, 0, 0, 0);

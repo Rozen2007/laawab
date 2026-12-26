@@ -208,6 +208,21 @@ test('speaks in somebody\'s own voice only after they agreed out loud', async ()
   assert.ok(agreed(PASSAGES.hi, 'hi')); assert.ok(!agreed('this is a voice', 'en'));
 });
 
+test('recaps earlier posts with one spoken line for each', async () => {
+  const { readRecap } = await import('../recap.js'), { dayName, recapOf } = await import('../public/recap.js');
+  assert.throws(() => readRecap('0 | a | a\n1 | b | b', 2)); // a post was skipped
+  const made = readPoster(poster, false), at = Date.now(), old = at - 3 * 864e5;
+  const saturday = Date.UTC(2026, 11, 26, 12);
+  assert.deepEqual([dayName(saturday, 'en-IN', saturday), dayName(saturday, 'hi-IN', saturday), dayName(saturday, 'en-IN', saturday + 7 * 864e5)], ['Saturday', 'शनिवार', '26 December']);
+  const { scenes, told } = recapOf([{ at: old, poster: made }, { at: old + 1, line: 'Kept before layouts were' }, { at, large: 'data:,' }], 'Utho', 'hi-IN');
+  assert.deepEqual(told.map((t) => t.english ?? t), [0, `${dayName(old, 'en-IN')}.`, 1, 2, `${dayName(at, 'en-IN')}.`, 3]); // two posts on one day share its card
+  assert.ok(scenes.at(-1).picture && scenes[2].whole && !scenes[1].whole && scenes[1].paper !== made.paper);
+  const posts = [{ told_us: 'It woke the bus.', post_says: 'It worked.' }, { told_us: 'It woke me.' }], ask = (more) => post('/api/film/recap', { name: 'Utho', language: 'hi-IN', posts, scenes: scenes.slice(0, 3), ...more });
+  const { lines } = await (await ask()).json();
+  assert.equal(lines[0].say, 'Utho में अब तक।'); assert.deepEqual(lines[2], { english: 'Then it woke me.', say: 'फिर मैं जागा।' });
+  assert.equal((await ask({ posts: posts.slice(1) })).status, 400); assert.equal((await ask({ language: 'toString' })).status, 400);
+});
+
 test('dubs only a voice that Laawab made, and only a few times a day', async () => {
   const { mp3Seconds } = await import('../sound.js'), lines = [{ english: 'One.', say: 'One.' }, { english: 'Two.', say: 'Two.' }];
   const mp3 = (s) => { const m = Buffer.alloc(16_000 * s); m.writeUInt32BE(0xfff3c0c4, 0); return m; }; // 128 kbit a second, like Bulbul's

@@ -12,6 +12,7 @@ import { looksLike, lookOf } from './looks.js';
 import { cost, dubbed, listen, speak, speakLike } from './sarvam.js';
 import { agreed, PASSAGES, prove, proven } from './own-voice.js';
 import { cleanPoster, lettering } from './poster.js';
+import { MOST as RECAP, writeRecap } from './recap.js';
 import * as store from './store.js';
 import { isOurWav, mp3Seconds, seconds } from './sound.js';
 import { CAPTION_LANGUAGES, hearTone, POST_LANGUAGES, translatePost, writePosts } from './writer.js';
@@ -89,8 +90,8 @@ async function finished(poster, given, idea) {
   return { poster, fonts, faults: [...inventedNumbers(poster, given), ...(idea ? looksLike(poster, idea, store.usedPictures()) : []), ...missing.map((f) => `The face ${f} did not load: use another`)] };
 }
 
-function linesOf(given) {
-  const lines = (Array.isArray(given) ? given : []).slice(0, 6).map((l) => ({ english: text(l?.english, 200), say: text(l?.say, 240), screen: text(l?.screen, 300) })).filter((l) => l.say);
+function linesOf(given, most = 6) {
+  const lines = (Array.isArray(given) ? given : []).slice(0, most).map((l) => ({ english: text(l?.english, 200), say: text(l?.say, 240), screen: text(l?.screen, 300) })).filter((l) => l.say);
   if (lines.length < 2) throw new HttpError(400, 'The film needs at least two lines.');
   return lines;
 }
@@ -190,6 +191,18 @@ const routes = {
     return { scenes: all, fonts, faults: [...scenes.flatMap((s, i) => inventedNumbers(s, given, { layers: scenes.flatMap((o) => o.layers) }).map((f) => `Scene ${i + 1}: ${f}`)), ...missing.map((f) => `The face ${f} did not load: use another`)] };
   },
 
+  /** The words of a recap: one spoken line for each earlier post. `scenes` are the posts, titles and days as the browser laid them out, and only their fonts are looked up. */
+  async 'POST /api/film/recap'({ req }) {
+    const input = await bodyJson(req);
+    if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
+    const posts = (Array.isArray(input.posts) ? input.posts : []).slice(0, RECAP).map((p) => ({ told_us: text(p?.told_us, 700), post_says: text(p?.post_says, 400) })).filter((p) => p.told_us);
+    if (posts.length < 2) throw new HttpError(400, 'A recap needs at least two posts.');
+    const scenes = (Array.isArray(input.scenes) ? input.scenes : []).slice(0, RECAP * 2 + 1).map(posterOf);
+    spend(req, 'films');
+    const [lines, { fonts }] = await Promise.all([writeRecap({ name: text(input.name, 40), tone: text(input.tone, 900), posts }, input.language), fontsFor(scenes.flatMap(lettering))]);
+    return { lines, fonts };
+  },
+
   /** Checks that somebody read the sentence in which they agree to have their voice copied. */
   async 'POST /api/film/mine'({ req }) {
     const wav = await body(req), language = req.headers['x-passage'] === 'hi' ? 'hi' : 'en';
@@ -203,13 +216,14 @@ const routes = {
 
   /** The voice of a film, in one take: lines recorded one by one each came back in a slightly different pitch and mood. */
   async 'POST /api/film/voice'({ req }) {
-    const input = await bodyJson(req), lines = linesOf(input.lines);
+    const input = await bodyJson(req), lines = linesOf(input.lines, RECAP * 2 + 1);
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     const mine = input.voice === 'mine' && Buffer.from(typeof input.mine === 'string' ? input.mine : '', 'base64');
     if (mine && !proven(mine, 'mine', input.proof)) throw new HttpError(400, 'Please record your voice again.');
     if (!mine && !Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
     spend(req, 'films');
     const script = lines.map(({ say }) => (/[.?!।…]$/.test(say) ? say : `${say}.`)).join('\n\n');
+    if (script.length > 1500) throw new HttpError(400, 'That is too much to say in one film. Make some lines shorter.');
     if (mine && script.length > 1000) throw new HttpError(400, 'That is too much to say in your voice. Make some lines shorter.');
     const audio = mine ? await speakLike(mine, script, input.language) : await speak(script, input.language, voiceFor(input.voice, input.language));
     return { audio, proof: prove(Buffer.from(audio, 'base64'), 'film') }; // so that only voices made here can be dubbed

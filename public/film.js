@@ -1,5 +1,6 @@
 // Plays a film made of a post: flat scenes that move in time with a voice. Every frame depends only on the time, so what you see is what is saved.
 import { Camera, cues } from './camera.js';
+import { apart, blend } from './colour.js';
 import { canvas, fitText, fitWord, H, loadFonts, other, render, W } from './paint.js';
 
 const LEAD = 0.2, HOLD = 2.4; // seconds before the first word, and on the finished post
@@ -8,8 +9,6 @@ const TAKES = { cut: 0.001, rise: 0.42, slam: 0.16, wipe: 0.45, slide: 0.4, grow
 const ease = (p) => 1 - (1 - Math.max(0, Math.min(1, p))) ** 4;
 const swing = (p) => { const x = Math.max(0, Math.min(1, p)); return x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2; };
 const between = (a, b, p) => a + (b - a) * p;
-const parts = (hex) => (hex.length === 4 ? [...hex.slice(1)].map((c) => parseInt(c + c, 16)) : [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
-const blend = (a, b, p) => { const from = parts(a), to = parts(b); return `rgb(${from.map((v, i) => Math.round(between(v, to[i], p)))})`; };
 const isRound = (l) => l.type === 'box' || l.type === 'circle';
 const asBox = (l) => ({ ...l, type: 'box', round: l.type === 'circle' ? Math.min(l.w, l.h) / 2 : l.round });
 
@@ -33,7 +32,8 @@ export class Film {
     this.from = said[0].from;
     this.photo = photo;
     this.scenes = scenes.map((scene, i) => {
-      const { from, to, at: when } = said[i], last = i === scenes.length - 1, talk = from + shift, long = to - from;
+      const { from, to, at: when } = said[i], last = i === scenes.length - 1, whole = last || scene.whole, // a finished post, which builds itself up
+         talk = from + shift, long = to - from;
       const start = i ? (said[i - 1].to + from) / 2 + shift : 0, end = last ? to + shift + HOLD : (to + said[i + 1].from) / 2 + shift;
       const pieces = lay(scene), before = i ? lay(scenes[i - 1]) : [], words = lines[i].english.toLowerCase();
       const big = pieces.filter((p) => p.made && p.made.size >= 72).sort((a, b) => a.box.y - b.box.y);
@@ -46,17 +46,17 @@ export class Film {
         p.gone = heard(l.off, Infinity); if (p.gone < p.at + 0.2) p.gone = Infinity;
         p.struck = l.strike ? Math.max(heard(l.strike, talk + long * 0.6), p.at + 0.4) + p.copy * 0.12 : Infinity;
         p.enter = l.enter;
-        if (l.copies > 1 && !p.was && !last) { // counting: one at a time, done when the line is
+        if (l.copies > 1 && !p.was && !whole) { // counting: one at a time, done when the line is
           const end = talk + long * 0.92, first = Math.min(p.at, talk + long * 0.3);
           p.at = first + (end - first) * (p.copy / l.copies);
           if (p.enter === 'type') p.enter = 'rise';
         }
-        if (last && !p.was && p.made) { // the post builds itself: its big words with the voice, the rest right after
+        if (whole && !p.was && p.made) { // the post builds itself: its big words with the voice, the rest right after
           const small = p.made.size < 72;
           p.enter = l.turn ? 'cut' : small ? 'type' : 'rise';
           p.at = start + (small ? 0.65 : 0.04 + big.indexOf(p) * Math.min(0.09, 0.5 / big.length));
         }
-        if (last && !p.was && l.type === 'line') { p.enter = 'wipe'; p.at = start + 0.5; }
+        if (whole && !p.was && l.type === 'line') { p.enter = 'wipe'; p.at = start + 0.5; }
       }
       const share = (a, b) => { // how much of the smaller one lies under the other
         const x = Math.min(a.box.x + a.box.w, b.box.x + b.box.w) - Math.max(a.box.x, b.box.x), y = Math.min(a.box.y + a.box.h, b.box.y + b.box.h) - Math.max(a.box.y, b.box.y);
@@ -66,9 +66,9 @@ export class Film {
       // The main word doesn't wait for the end of the line. If words take turns in its place, that goes for the first of them.
       const biggest = pieces.filter((p) => p.made && p.l.copies === 1).sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)[0];
       const main = biggest && (upright.find((p) => p !== biggest && p.at <= biggest.at && share(p, biggest) > 0.2) ?? biggest);
-      if (main && !last) main.at = i ? Math.min(main.at, talk + long * 0.45) : 0;
+      if (main && !whole) main.at = i ? Math.min(main.at, talk + long * 0.45) : 0;
       // Of two words in the same place, the first goes when the second comes.
-      if (!last) upright.forEach((a, k) => upright.slice(k + 1).forEach((b) => {
+      if (!whole) upright.forEach((a, k) => upright.slice(k + 1).forEach((b) => {
         if (share(a, b) < 0.08 || a.gone <= b.at + 0.1) return;
         if (b.at < a.at + 0.3) b.at = a.at + 0.3;
         a.gone = b.at; a.leaves = 'cut';
@@ -82,7 +82,7 @@ export class Film {
       for (const p of pieces) {
         p.at = Math.max(p.at, cut);
         const typing = p.l.type === 'word' ? [...p.l.text].length * 0.05 : (p.l.text ?? '').split(/\s+/).length * 0.17;
-        p.takes = p.enter === 'type' ? Math.max(0.2, Math.min(typing, last ? 1.1 : long)) : TAKES[p.enter];
+        p.takes = p.enter === 'type' ? Math.max(0.2, Math.min(typing, whole ? 1.1 : long)) : TAKES[p.enter];
         if (!i && p.at === 0) p.at = -1; // the first frame is what people see before they press play
       }
       return { cut, ...scene, start, end, talk, long, pieces };
@@ -162,7 +162,7 @@ export class Film {
       const s = 1 + 0.05 * (t - scene.start) / (scene.end - scene.start), cx = l.x + l.w / 2, cy = l.y + l.h / 2;
       g.beginPath(); g.rect(l.x, l.y, l.w, l.h); g.clip(); g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy);
     }
-    other(g, l, this.photo);
+    other(g, l, scene.picture ?? this.photo);
   }
 
   /** The voice, a soft thud where big words land, and a tick for everything that is counted. */
@@ -178,7 +178,7 @@ export class Film {
     for (const s of this.scenes) for (const p of s.pieces) {
       if (p.was || p.at < 0) continue;
       if (p.enter === 'slam' && p.copy === 0) note(zero + p.at + 0.06, 120, 42, 0.22, 0.32);
-      else if (p.l.copies > 1 && s !== this.scenes.at(-1)) note(zero + p.at, 1500, 900, 0.035, 0.07);
+      else if (p.l.copies > 1 && s !== this.scenes.at(-1) && !s.whole) note(zero + p.at, 1500, 900, 0.035, 0.07);
     }
     return nodes;
   }
@@ -212,8 +212,6 @@ export class Film {
   stop() { this.halt?.(); }
 }
 
-const light = (hex) => { const [r, g, b] = parts(hex).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return r * 0.2126 + g * 0.7152 + b * 0.0722; };
-const apart = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
 /** The last resort when a scene is still wrong after it was corrected: words nobody can read get another of its colours, and of two words on top of each other the smaller one goes. */
 export function mend(scenes) {
   const post = scenes.at(-1), colours = [...new Set([post.paper, ...post.layers.map((l) => l.color), '#111111', '#ffffff'])];
