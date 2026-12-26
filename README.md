@@ -51,7 +51,7 @@ Every model in Laawab runs on Sarvam AI. No other AI provider is used.
 | **Token Factory**: GLM 5.3 Flash | Has more ideas, lays out the posts, scenes and slides, asks the question, reads your screenshot, finds the names in it, checks facts, looks at finished posts and corrects them, hears how you talk, writes and checks the captions | `designer.js`, `writer.js` | Yes |
 | **Token Factory**: DeepSeek V4.1 Flash, Gemma 4 | Step in when another model does not answer | `writer.js`, `designer.js` | Yes |
 | **Sarvam Prism**, Decisions API | Scores the ideas next to the editor, and flags sentences in a caption or a slide that you never said | `designer.js`, `weigh`, `writer.js`, `unsaid` | Yes |
-| **Mayura**, translation | Turns a caption into ten Indian languages or English | `sarvam.js`, `translate`, `writer.js`, `translatePost` | Yes |
+| **Mayura**, translation | Turns a caption into one of ten Indian languages mixed with English, or into English | `sarvam.js`, `translate`, `writer.js`, `translatePost` | Yes |
 | **Voice cloning**, which Sarvam also offers in Content Studio | Speaks a film in your own voice, after you read out that you agree | `sarvam.js`, `speakLike`, `own-voice.js` | Yes |
 | **Content Studio**, dubbing | Turns a finished film into another of twelve languages, in the same voice and with the same timing | `sarvam.js`, `startDub`, `dub.js` | Yes |
 | **Bulbul v4 Flash**, text to speech | On trial for English and Hindi films. Off unless `BULBUL=v4-flash` is set | `film.js`, `voiceFor` | Yes |
@@ -188,6 +188,14 @@ Dubbing is the dearest step, at 40 rupees for a minute of film. So only a voice 
 ## The way you talk
 
 Before it writes anything, a model listens to how you told the story, and to a few of your old posts if you add them: which languages you mix, how long your sentences are, what you do when something goes wrong. You see the result as a few sentences ("You state things precisely, then undercut them"), and you can change them. Everything written in your name follows them: the words on the post, the film, the slides and the captions. The fact check never sees them, so nothing in them can pass for a fact.
+
+## Two languages on one post
+
+![The same story as three posts: Hindi against English, Bengali against English, Tamil against English](docs/languages.jpg)
+
+Pick one of ten Indian languages for the words on your post and it comes mixed with English, the way people talk. One line is in that language, in its own letters, and one is in English. They never translate each other: the first sets up the thought and the second turns it. The two scripts look nothing alike, so the design plays one against the other, big against small. The caption, the slides and the film follow the same choice, and each can still be changed. English stays English.
+
+Every script has its own set of typefaces, and a word is never set in a face without its letters. `languages.js` has the list. These three came from the app as they are. No native reader has checked them yet.
 
 ## "Previously on..."
 
