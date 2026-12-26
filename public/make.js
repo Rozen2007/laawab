@@ -2,6 +2,7 @@
 import { covered, cutOff, numbered, pieces, whole } from './cover.js';
 import { board, Film, mend } from './film.js';
 import { loadFonts, render, resize } from './paint.js';
+import { pdf } from './pdf.js';
 import { api, commitsPicked, listenTo, press, readCommits, save, say } from './story.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +12,7 @@ let before = []; // earlier versions of the chosen post
 let round = 0; // goes up when new ideas are asked for, so late designs of old ones are dropped
 let photo = null; // the picture they added, with people covered. It stays in the browser at full size, and a small copy goes to the model
 
-const material = () => ({ name: $('name').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', commits: commitsPicked() });
+const material = () => ({ name: $('name').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', tone: $('tone').value, commits: commitsPicked() });
 const open = (id) => { $(id).hidden = false; $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 const jpeg = (canvas) => canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
 const withPhoto = () => photo && { photo: photo.small };
@@ -66,7 +67,7 @@ async function make(story, idea, tell) {
 async function pick(idea, made, card) {
   document.querySelectorAll('.idea').forEach((c) => c.setAttribute('aria-pressed', c === card));
   chosen = { idea, ...made }; before = [];
-  $('filmBox').hidden = true; film?.stop(); reel = null;
+  $('filmBox').hidden = $('deckBox').hidden = true; film?.stop(); reel = null; slides = null;
   put(); open('result');
   api('chosen', { idea, poster: made.poster }).catch(() => {}); // only makes the next person's ideas more different
   await draft().catch((err) => say('draftStatus', err.message, true));
@@ -76,9 +77,21 @@ function put() {
   $('picture').src = chosen.canvas.toDataURL('image/png'); $('picture').alt = `${chosen.idea.line}. ${chosen.idea.small}`; $('undo').hidden = !before.length;
 }
 
+/** How they talk, heard once for each story. Without it the posts still work, only plainer. */
+let heard = '';
+async function hearThem() {
+  const said = JSON.stringify([$('story').value, $('answer').value, $('samples').value]);
+  if (said === heard) return;
+  const { tone } = await api('tone', { ...material(), samples: $('samples').value });
+  heard = said; $('tone').value = tone;
+}
 async function ideas() {
-  const mine = ++round, story = material();
+  const mine = ++round;
   $('pick').hidden = $('result').hidden = true;
+  say('findStatus', 'Listening to how you talk');
+  await hearThem().catch(() => {});
+  if (mine !== round) return;
+  const story = material();
   say('findStatus', 'Looking for an idea nobody has used. This takes about half a minute.');
   const { ideas: found } = await api('ideas', { ...story, ...withPhoto() });
   if (mine !== round) return;
@@ -171,9 +184,9 @@ press('change', 'changeStatus', async () => {
   const story = material(), next = await improve({ ...story, answer: `${story.answer} ${wish}`.trim() }, from.idea, from, wish);
   if (chosen !== from) return; // they picked another one meanwhile
   before.push(from); chosen = { idea: from.idea, ...next };
-  put(); $('wish').value = ''; say('changeStatus', next.claims.length ? `Done, but check this. ${next.claims[0]}` : 'Done. Is that better?', next.claims.length > 0);
+  put(); slides = null; $('deckBox').hidden = true; $('wish').value = ''; say('changeStatus', next.claims.length ? `Done, but check this. ${next.claims[0]}` : 'Done. Is that better?', next.claims.length > 0);
 });
-$('undo').onclick = () => { chosen = before.pop(); put(); say('changeStatus', 'Back to the one before.'); };
+$('undo').onclick = () => { chosen = before.pop(); put(); slides = null; $('deckBox').hidden = true; say('changeStatus', 'Back to the one before.'); };
 press('download', 'changeStatus', async () => {
   const file = await new Promise((done) => { chosen.canvas.toBlob(done, 'image/png'); });
   save(file, 'laawab.png'); say('changeStatus', 'Saved.');
@@ -239,6 +252,52 @@ press('revoice', 'spokenStatus', async () => {
   const { audio } = await api('film/voice', { lines, language: was.language, voice: $('filmVoice').value });
   if (reel !== was) return;
   reel = { ...was, lines, audio }; await film.load(reel); say('spokenStatus', 'Done. Press play.');
+});
+
+// The carousel: the post they picked, and what happened next.
+let slides = null, deckBefore = []; // slides: { of, words, deck, fonts, canvases }
+function putDeck() {
+  $('deck').replaceChildren(...slides.canvases.map((c, i) => Object.assign(new Image(), { src: c.toDataURL('image/png'), alt: i ? `${slides.words[i - 1].big}. ${slides.words[i - 1].small}` : $('picture').alt })));
+  $('deckUndo').hidden = !deckBefore.length; say('deckSaved', '');
+}
+async function deal(wish) {
+  const from = chosen, was = slides, story = material(), hasPhoto = Boolean(photo) && from.poster.layers.some((l) => l.type === 'photo'), tell = (t) => say('deckStatus', t);
+  let words = was?.words;
+  if (!wish) {
+    $('deckBox').hidden = true; tell('Looking for the steps in your story');
+    ({ words } = await api('slides/words', { ...story, idea: from.idea }));
+    if (!words.length) return tell('Your story is one moment, so a carousel would only stretch it. Your post says it all. If more happened after it, add that to your story and try again.');
+  }
+  const base = { ...story, words, poster: from.poster, hasPhoto }, options = { name: 'Slide', done: 0 };
+  const seen = async (made) => { await loadFonts(made.fonts); const { canvas, faults } = board([from.poster, ...made.deck], photo?.full, options); return { ...made, canvas, faults: [...made.faults, ...faults] }; };
+  tell(wish ? 'Changing it' : 'Laying out the slides');
+  let best = await seen(wish ? { deck: was.deck, fonts: was.fonts, faults: [] } : await api('slides', base));
+  for (let i = 0; i < FIXES && (!i || best.faults.length); i++) {
+    const asked = wish && !i;
+    if (!asked) tell('Looking at them and fixing what’s off');
+    try {
+      const next = await seen(await api('slides', { ...base, deck: best.deck, faults: best.faults, picture: jpeg(best.canvas), ...(asked ? { wish } : wish && { changed: true }) }));
+      if (asked || next.faults.length <= best.faults.length) best = next;
+    } catch (err) { if (asked) throw err; break; }
+  }
+  if (chosen !== from || slides !== was) return; // they picked or changed the post meanwhile
+  if (wish) deckBefore.push(was); else deckBefore = [];
+  const deck = mend([...best.deck, from.poster]).slice(0, -1);
+  slides = { words, deck, fonts: best.fonts, canvases: [from.canvas, ...deck.map((poster) => render({ poster }, photo?.full).canvas)] };
+  putDeck(); $('deckBox').hidden = false; tell('Read every slide before you post. AI wrote them.');
+  if (!wish) $('deckBox').scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+press('deal', 'deckStatus', () => deal());
+press('deckChange', 'deckStatus', async () => {
+  const wish = $('deckWish').value.trim();
+  if (!wish) throw new Error('Say what should change, and on which slide.');
+  await deal(wish); $('deckWish').value = '';
+});
+$('deckUndo').onclick = () => { slides = deckBefore.pop(); putDeck(); say('deckStatus', 'Back to the one before.'); };
+press('deckPdf', 'deckSaved', async () => { save(await pdf(slides.canvases), 'laawab.pdf'); say('deckSaved', 'Saved. On LinkedIn, start a post, choose “Add a document” and pick this file.'); });
+press('deckPictures', 'deckSaved', async () => {
+  for (const [i, c] of slides.canvases.entries()) { save(await new Promise((done) => { c.toBlob(done, 'image/png'); }), `laawab-${i + 1}.png`); await new Promise((r) => { setTimeout(r, 400); }); }
+  say('deckSaved', slides.canvases.length > 4 ? 'Saved. X takes four pictures in one post, so put the others in a reply to it.' : 'Saved. Add them to your post on X in this order.');
 });
 
 async function draft() {

@@ -31,6 +31,10 @@
       <p class="status" id="gitStatus" role="status"></p>
       <div id="commits"></div>
     </details>
+    <details><summary>Add posts you wrote before</summary>
+      <p>I already listen to how you tell the story. Your own posts help me sound even more like you. I take the sound, not the facts.</p>
+      <label>Paste two or three<textarea id="samples" rows="4" maxlength="4000"></textarea></label>
+    </details>
     <button id="next" class="big">Next</button>
     <p class="status" id="nextStatus" role="status"></p>
     </div>
@@ -79,9 +83,22 @@
             <p class="status" id="spokenStatus" role="status">The words on screen stay the same.</p>
           </details>
         </div>
+    <h2>Make it a carousel</h2>
+        <p>For a story with steps. Your post is the first slide, and the rest tell what happened next.</p>
+        <button id="deal" class="big">Make the carousel</button>
+        <p class="status" id="deckStatus" role="status">About half a minute.</p>
+        <div id="deckBox" hidden>
+          <div id="deck" tabindex="0" aria-label="Your slides, side by side"></div>
+          <label for="deckWish">What should change?</label>
+          <input id="deckWish" maxlength="400" placeholder="Slide 3: say “for three hours”." autocomplete="off">
+          <div class="row"><button id="deckChange">Change it</button><button id="deckUndo" class="quiet" hidden>Undo</button></div>
+          <div class="row"><button id="deckPdf">Save for LinkedIn</button><button id="deckPictures" class="quiet">Save the pictures for X</button></div>
+          <p class="status" id="deckSaved" role="status"></p>
+        </div>
     <h2>Your caption</h2>
-    <div class="pair"><label>Write it in<select id="postLanguage"><option value="en">English</option><option value="hinglish">Hinglish</option></select></label></div>
-    <details><summary>Make it sound like me</summary><label>Paste two or three posts you wrote yourself<textarea id="samples" rows="4" maxlength="4000"></textarea></label></details>
+    <label>How you sound<textarea id="tone" rows="4" maxlength="900" aria-describedby="toneNote"></textarea></label>
+    <p class="status" id="toneNote">This is what I hear in your words. Change it if that isn’t you, then write the caption again.</p>
+    <div class="pair"><label>Write it in<select id="postLanguage"><option value="same">The way I told it</option><option value="en">English</option><option value="hinglish">Hinglish</option></select></label></div>
     <button id="draft" class="quiet">Write it again</button>
     <p class="status" id="draftStatus" role="status"></p>
     <label>For X<textarea id="x" rows="5"></textarea></label>

@@ -1,5 +1,5 @@
 // Turns a finished post into a short film: a few spoken lines, one scene for each, in the post's own look, ending on the post itself.
-import { facts, faceList, IGNORE, JUDGES, LAYERS, PHOTO, QUICK, THINKERS } from './designer.js';
+import { facts, faceList, IGNORE, JUDGES, LAYERS, PHOTO, QUICK, THINKERS, voiceOf } from './designer.js';
 import { cleanLayer, readJson } from './poster.js';
 import { write } from './sarvam.js';
 import { clean } from './writer.js';
@@ -56,7 +56,7 @@ export async function writeLines(input, idea, language) {
 - No dashes. Say "4:17" and other numbers the way people say them.
 - Use only what the builder told us. No new number, time, person, reply, feeling, reason or result. "That kept me going" or "it was all I needed" is a new fact if they never said it.
 - SCREEN is what is seen during that line. It is lettering that ACTS: one to four of the words that matter, or a number or a time from the story, and what happens to them as they are said. The words are the actors, so there are no pictures, icons or symbols of things. Ways to act: counted up one by one, repeated until it hurts, shrinking to nothing, falling over, shoved off the page by the next word, struck out by a thick line, stretched as long as the wait was, left alone on an empty page, a word swapped for its opposite. Choose what the line MEANS, use a different way for each line, and let one word stay on from one line into the next while its meaning changes.
-${IGNORE}
+${voiceOf(input)}${IGNORE}
 Answer with only one row for each line, in this format:
 the line in English | the same line as it is spoken: ${spokenIn(language)} | SCREEN`;
   const given = `WHAT THE BUILDER TOLD US\n${facts(input)}\n\nTHE FINISHED POST\nBIG WORDS: ${idea.line}\nSMALL LINE: ${idea.small}\nLOOK: ${idea.form} ${idea.look}`;
@@ -69,7 +69,7 @@ the line in English | the same line as it is spoken: ${spokenIn(language)} | SCR
 - If a line explains the joke, advertises, or says again what another line said, replace it with something else they told us that belongs to the same moment. Keep at least 4 lines and keep their order. If a line is right, copy it exactly.
 - The second column is ${spokenIn(language)}. Read it aloud in your head, and rewrite whatever sounds translated.
 - The third column must not show a fact they did not tell us either.
-${IGNORE}
+${voiceOf(input)}${IGNORE}
 Answer with only the rows, in the same format: English | spoken | SCREEN`, `${given}\n\nLINES\n${lines.map((l) => `${l.english} | ${l.say} | ${l.screen}`).join('\n')}`, sayable(language), { ...QUICK, temperature: 0.2 }).catch(() => lines);
 }
 

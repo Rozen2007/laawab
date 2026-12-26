@@ -233,13 +233,13 @@ export function mend(scenes) {
 }
 
 /** The end of every scene side by side, for a model to look at, and what we can measure ourselves. */
-export function board(scenes, photo) {
+export function board(scenes, photo, { name = 'Scene', done = scenes.length - 1 } = {}) { // done: the finished post, which is not judged again
   const w = 360, h = w * H / W, c = Object.assign(document.createElement('canvas'), { width: scenes.length * (w + 12) + 12, height: h + 24 }), g = c.getContext('2d'), faults = [];
   g.fillStyle = '#808080'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high';
   scenes.forEach((s, i) => {
     const made = render({ poster: { ...s, layers: s.layers.filter((l) => !l.off) } }, photo);
     g.drawImage(made.canvas, 12 + i * (w + 12), 12, w, h);
-    if (i < scenes.length - 1) faults.push(...made.faults.map((f) => `Scene ${i + 1}: ${f}`));
+    if (i !== done) faults.push(...made.faults.map((f) => `${name} ${i + 1}: ${f}`));
   });
   return { canvas: c, faults };
 }

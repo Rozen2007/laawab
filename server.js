@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { askOne, design, findIdeas, inventedNumbers, looksLike, lookOf, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
+import { drawSlides, dropStrays, fixSlides, lostWords, writeSlides } from './carousel.js';
 import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
@@ -10,7 +11,7 @@ import { listen, speak } from './sarvam.js';
 import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
 import { isOurWav } from './wav.js';
-import { POST_LANGUAGES, writePosts } from './writer.js';
+import { hearTone, POST_LANGUAGES, writePosts } from './writer.js';
 
 const MAX_BODY = 1_000_000; // about 31 seconds of speech, or a picture with its code; Saaras takes up to 30 seconds per request
 const MAX_CARD = 600_000;
@@ -62,7 +63,7 @@ function material(input) {
   const story = text(input.story, 3000);
   const commits = (Array.isArray(input.commits) ? input.commits : []).slice(0, 30).map((c) => ({ at: text(c?.at, 40), text: text(c?.text, 140) })).filter((c) => c.text);
   if (story.length < 30 && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What went wrong, and what happened next?');
-  return { name: text(input.name, 40), answer: text(input.answer, 1000), shown: text(input.shown, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
+  return { name: text(input.name, 40), answer: text(input.answer, 1000), shown: text(input.shown, 900), tone: text(input.tone, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
 }
 
 function ideaOf(given) {
@@ -105,6 +106,13 @@ const routes = {
     spend(req, 'calls');
     const shown = given.photo ? await readPicture(given.photo).catch(() => '') : '';
     return { question: await askOne({ ...given, shown }), shown };
+  },
+
+  /** How this person talks, in a few sentences they can read and change. */
+  async 'POST /api/tone'({ req }) {
+    const input = await bodyJson(req), given = material(input);
+    spend(req, 'calls');
+    return { tone: await hearTone({ ...given, samples: text(input.samples, 4000) }) };
   },
 
   async 'POST /api/ideas'({ req }) {
@@ -184,6 +192,30 @@ const routes = {
     if (!Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
     spend(req, 'films');
     return { audio: await speak(lines.map(({ say }) => (/[.?!।…]$/.test(say) ? say : `${say}.`)).join('\n\n'), input.language, NARRATORS[input.voice].voice) };
+  },
+
+  /** What the slides after the post say. None, if the story is a single moment. */
+  async 'POST /api/slides/words'({ req }) {
+    const input = await bodyJson(req), given = material(input);
+    spend(req, 'calls');
+    return { words: await writeSlides(given, ideaOf(input.idea)) };
+  },
+
+  /** The slides themselves. Given earlier ones, a picture of them and their faults or a wish, it corrects them. */
+  async 'POST /api/slides'({ req }) {
+    const input = await bodyJson(req), given = material(input), poster = posterOf(input.poster), hasPhoto = Boolean(input.hasPhoto), wish = text(input.wish, 400);
+    const words = (Array.isArray(input.words) ? input.words : []).slice(0, 5).map((s) => ({ big: text(s?.big, 90), small: text(s?.small, 260), form: text(s?.form, 400) })).filter((s) => s.big);
+    if (words.length < 2) throw new HttpError(400, 'A carousel needs at least two more slides.');
+    spend(req, 'pictures');
+    let deck;
+    if (input.deck) {
+      const old = (Array.isArray(input.deck) ? input.deck : []).slice(0, words.length).map(posterOf);
+      if (old.length < words.length) throw new HttpError(400, 'Some slides are missing.');
+      deck = await fixSlides(words, poster, { deck: old, picture: jpeg(input.picture), faults: (Array.isArray(input.faults) ? input.faults : []).slice(0, 16).map((f) => text(f, 260)), wish, hasPhoto });
+    } else deck = await drawSlides(given, words, poster, hasPhoto);
+    if (!wish && !input.changed) deck = dropStrays(deck, words, given.name);
+    const { fonts, missing } = await fontsFor([poster, ...deck].flatMap(lettering)), told = wish ? { ...given, answer: `${given.answer} ${wish}` } : given;
+    return { deck, fonts, faults: [...(wish || input.changed ? [] : lostWords(deck, words)), ...deck.flatMap((s, i) => inventedNumbers(s, told, { layers: deck.flatMap((o) => o.layers) }).map((f) => `Slide ${i + 2}: ${f}`)), ...missing.map((f) => `The face ${f} did not load: use another`)] };
   },
 
   async 'POST /api/posts'({ req }) {

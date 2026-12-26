@@ -16,7 +16,17 @@ const idea = (n, kind) => `**LINE:** Line ${n}\nSMALL: I looked for one bracket 
 const LETTERS = [...'ABCDEFGHIJKL'];
 const LINES = 'English | spoken | SCREEN\nI looked for a bug all night. | मैं रात भर bug ढूँढता रहा। | BUG\nIt was a bracket. | एक bracket था। | a bracket\nOne. | बस एक। | the post';
 // What the design prompts get back, by a phrase in each prompt.
+const SLIDES = 'BIG WORDS | SMALL LINE | LAYOUT\nI looked all night | Everywhere else first. | huge\nThen I saw it | none | small\nOne bracket was missing | It works now. | the post';
+const DECK = JSON.stringify({ slides: [
+  { paper: '#ffcb05', layers: [{ type: 'word', text: 'I looked all night' }, { type: 'text', text: 'Everywhere else first.', y: 1100 }, { type: 'circle' }] },
+  { paper: '#ffcb05', layers: [{ type: 'word', text: 'Then I saw it' }] },
+  { paper: '#111111', layers: [{ type: 'word', text: 'One bracket was missing' }, { type: 'box', w: 400, h: 90 }] },
+] });
 const answers = [
+  ['Describe how they talk', 'You talk in short lines.\nWords you use: finally'],
+  ['You write carousels', SLIDES],
+  ['You are the editor of a carousel', SLIDES],
+  ['laying out a carousel', DECK],
   ['thin red outlines', '2, 5, 5, 99'],
   ['You write very short films', LINES],
   ['You are the script editor of a very short film', LINES],

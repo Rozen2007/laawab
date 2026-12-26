@@ -12,6 +12,7 @@ const store = await import('../store.js');
 const { hue, inventedNumbers, lookOf, looksLike, readIdeas } = await import('../designer.js');
 const { cues } = await import('../public/camera.js');
 const { cleanScene, lastScene, readLines, readScenes } = await import('../film.js');
+const { lostWords, readSlides } = await import('../carousel.js');
 const { cleanPoster, readPoster } = await import('../poster.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
@@ -158,6 +159,34 @@ test('stops at the daily limit and never serves files outside public', async () 
   assert.equal((await fetch(`${base}/..%2fpackage.json`)).status, 404);
   assert.match(await (await fetch(`${base}/`)).text(), /Make it laawab/);
   for (const gone of ['/show', '/hall', '/api/hall']) assert.equal((await fetch(base + gone)).status, 404);
+});
+
+test('keeps repeated shapes when a post is cleaned a second time', () => {
+  const dots = { type: 'circle', x: 56, y: 56, w: 40, h: 40, repeat: { copies: 10, dx: 90 } }, once = cleanPoster({ layers: [{ type: 'word', text: 'ten' }, dots] });
+  assert.deepEqual(cleanPoster(once), once); assert.deepEqual([once.layers[1].copies, once.layers[1].dx], [10, 90]);
+});
+
+test('hears how somebody talks, and passes it to whoever writes for them', async () => {
+  const { tone } = await (await post('/api/tone', { ...story, samples: 'shipped it. finally.' })).json();
+  assert.match(tone, /^You talk in short lines\. Words you use: finally$/);
+  const before = seen.length;
+  await post('/api/ideas', { ...story, answer: '', tone }); await post('/api/posts', { ...story, tone, postLanguage: 'same' });
+  const asked = seen.slice(before).map((s) => s.body.messages?.map((m) => m.content).join('\n') ?? '');
+  for (const who of ['You are the creative director', 'You draft posts']) assert.ok(asked.find((a) => a.includes(who)).includes(tone));
+  assert.ok(!asked.find((a) => a.includes('You check facts')).includes(tone)); // how they talk is never a fact
+});
+
+test('tells a story with steps in slides, and says when there are none', async () => {
+  const idea = { line: 'One bracket', form: 'One word', kind: 'one word' }, made = await (await post('/api/design', { ...story, answer: '', idea })).json();
+  const { words } = await (await post('/api/slides/words', { ...story, idea })).json();
+  assert.deepEqual(words.map((w) => [w.big, w.small]), [['I looked all night', 'Everywhere else first.'], ['Then I saw it', ''], ['One bracket was missing', 'It works now.']]);
+  const base = { ...story, words, poster: made.poster }, { deck, faults } = await (await post('/api/slides', base)).json();
+  assert.deepEqual(deck.map((s) => s.layers.length), [2, 1, 1]); // no dots or frames
+  assert.ok(faults.some((f) => f.startsWith('Slide 4: the words "it works now" are missing')));
+  assert.equal((await (await post('/api/slides', { ...base, deck, faults, picture: card })).json()).deck.length, 3);
+  assert.equal((await post('/api/slides', { ...base, deck: [], picture: card })).status, 400);
+  assert.deepEqual(readSlides('ONE MOMENT'), []); assert.throws(() => readSlides('a | b | c'));
+  assert.match(lostWords([{ layers: [{ type: 'word', cut: {}, text: 'saw it', y: 0, h: 90 }, { type: 'word', cut: {}, text: 'Then I', y: 200, h: 90 }] }], [words[1]])[0], /read from top to bottom/);
 });
 
 test('finds the lines in one recording by its pauses', () => {

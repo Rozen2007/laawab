@@ -12,7 +12,7 @@ The name is *bawaal*, which means chaos, read backwards. It also sounds like *la
 
 Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 
-> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions, and so does a short film of it with a voice. Carousels are planned. Below, yellow boxes work today and dashed boxes are planned.
+> **Where it stands, 26 December 2026.** A single post designed from your story works, with its captions, and so does a short film of it with a voice. New the same day: it writes the way you talk, and it turns a story with steps into a carousel.
 
 ## How you use it
 
@@ -20,7 +20,8 @@ Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 flowchart TD
     A["Say what you built and what happened<br/>talk in your language, or type"] --> B["Add a real screenshot<br/>or your commits, if you want"]
     B --> C["Asks one question<br/>to find the unusual part"]
-    C --> D["Three different ideas,<br/>each from your own moment"]
+    C --> T["Listens to how you talk"]
+    T --> D["Three different ideas,<br/>each from your own moment"]
     D --> E{"Too close to an<br/>earlier Laawab post?"}
     E -- "yes, think again" --> D
     E -- no --> F["You pick one"]
@@ -34,12 +35,8 @@ flowchart TD
     K --> L["You post it yourself"]
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
-    classDef next fill:#ffffff,stroke:#b3172b,color:#2a0a10,stroke-dasharray:6 4
-    class A,B,C,D,E,F,G,H,J,K,L now
-    class I next
+    class A,B,C,D,E,F,G,H,I,J,K,L,T now
 ```
-
-Dashed is planned: a carousel, then a series of posts if there is time.
 
 ## How it is built
 
@@ -54,10 +51,11 @@ flowchart LR
     end
     subgraph server["Node 22 server, no packages"]
         API["API, input checks, limits<br/>server.js, limits.js"]
-        WRITER["Captions, checked against your story<br/>writer.js"]
+        WRITER["How you talk, and captions<br/>checked against your story<br/>writer.js"]
         SARV["Sarvam calls<br/>sarvam.js"]
         GH["Commit reader<br/>github.js"]
         DESIGN["Question, ideas, fact check, similarity check,<br/>layout and review<br/>designer.js"]
+        SLIDES["The slides of a carousel<br/>carousel.js"]
         SCRIPT["What is said and what is seen,<br/>scene by scene<br/>film.js"]
         POSTER["What a post may contain<br/>poster.js"]
     end
@@ -84,12 +82,14 @@ flowchart LR
     DESIGN --> POSTER
     API --> SCRIPT --> SARV
     SCRIPT --> POSTER
+    API --> SLIDES --> SARV
+    SLIDES --> POSTER
     SARV --> TTS
     API --> PAST
     API --> FONTS
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
-    class UI,COVER,FILM,SCRIPT,TTS,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
+    class UI,COVER,FILM,SCRIPT,SLIDES,TTS,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
 ```
 
 The Sarvam key stays on the server and is never sent to the browser.
@@ -122,15 +122,27 @@ Press "Make the film" and your post gets a story: a voice tells what happened in
 4. The browser measures the scenes, a model that can see corrects them, and code clears up what is still unreadable.
 5. Change what is said, record it again, and save the video.
 
+## The way you talk
+
+Before it writes anything, a model listens to how you told the story, and to a few of your old posts if you add them: which languages you mix, how long your sentences are, what you do when something goes wrong. You see the result as a few sentences ("You state things precisely, then undercut them"), and you can change them. Everything written in your name follows them: the words on the post, the film, the slides and the captions. The fact check never sees them, so nothing in them can pass for a fact.
+
+## The carousel
+
+If your story has steps, "Make the carousel" adds three to five slides after your post, from the beginning to where things stand now. If it is a single moment, it says so and leaves it at one post.
+
+1. A model writes what each slide says, and a second one takes out what you never said.
+2. A model lays the slides out as one piece of work in your post's typefaces and colours, with lettering only. Code takes out stray words and shapes, and reports words that are missing or out of order. A model that can see corrects them.
+3. Change it by typing, then save it as a PDF, which is what LinkedIn takes, or as pictures for X. The PDF is made in your browser (`pdf.js`).
+
 ## Sarvam models
 
 | Model | What it does here | Code |
 |---|---|---|
 | Saaras v4 | Turns the spoken story into text | `sarvam.js`, `listen` |
 | Bulbul v3 | Speaks the film | `sarvam.js`, `speak` |
-| GLM 5.3 (Token Factory) | Finds the ideas and lays out the posts, writes the film and its scenes | `designer.js`, `findIdeas`, `design`, `film.js` |
+| GLM 5.3 (Token Factory) | Finds the ideas and lays out the posts, writes the film and its scenes, and the slides | `designer.js`, `findIdeas`, `design`, `film.js`, `carousel.js` |
 | GLM 5.3 Flash (Token Factory) | Asks the question, reads your screenshot, finds the names in it, checks facts, spots ideas that are too alike, looks at finished posts and corrects them | `designer.js`, `askOne`, `nameMarks`, `checkFacts`, `review`, `redesign` |
-| GLM 5.3 Flash (Token Factory), with DeepSeek V4.1 Flash and Gemma 4 as understudies | Writes the captions and checks them against your story | `writer.js`, `writePosts` |
+| GLM 5.3 Flash (Token Factory), with DeepSeek V4.1 Flash and Gemma 4 as understudies | Hears how you talk (without DeepSeek), writes the captions and checks them against your story | `writer.js`, `writePosts` |
 | Gemma 4 (Token Factory) | Steps in for the design and checking models when they don't answer | `designer.js` |
 
 ## Run it
