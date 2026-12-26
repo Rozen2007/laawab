@@ -7,7 +7,8 @@ import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, wri
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
 import { addressOf, use } from './limits.js';
-import { listen, speak } from './sarvam.js';
+import { listen, speak, speakLike } from './sarvam.js';
+import { agreed, PASSAGES, prove, proven, seconds } from './own-voice.js';
 import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
 import { isOurWav } from './wav.js';
@@ -92,7 +93,7 @@ function linesOf(given) {
 
 const routes = {
   'GET /api/hello': async ({ req }) => ({ live: Boolean(process.env.SARVAM_API_KEY), counted: Boolean(process.env.VISITOR_HEADER && req.headers[process.env.VISITOR_HEADER.toLowerCase()]), // whether each visitor has their own limit
-    languages: LANGUAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
+    languages: LANGUAGES, passages: PASSAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
 
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);
@@ -185,13 +186,28 @@ const routes = {
     return { scenes: all, fonts, faults: [...scenes.flatMap((s, i) => inventedNumbers(s, given, { layers: scenes.flatMap((o) => o.layers) }).map((f) => `Scene ${i + 1}: ${f}`)), ...missing.map((f) => `The face ${f} did not load: use another`)] };
   },
 
+  /** Checks that somebody read the sentence in which they agree to have their voice copied. */
+  async 'POST /api/film/mine'({ req }) {
+    const wav = await body(req), language = req.headers['x-passage'] === 'hi' ? 'hi' : 'en';
+    if (!isOurWav(wav)) throw new HttpError(400, 'Could not read that recording.');
+    if (seconds(wav) < 5) throw new HttpError(400, 'That was too short. Read the whole sentence.');
+    if (seconds(wav) > 15) throw new HttpError(400, 'That was too long. Read only the sentence, a little faster.');
+    spend(req, 'calls');
+    if (!agreed(await listen(wav), language)) throw new HttpError(400, 'I couldn’t hear the whole sentence. Read it again as it is written, somewhere quiet.');
+    return { proof: prove(wav) };
+  },
+
   /** The voice of a film, in one take: lines recorded one by one each came back in a slightly different pitch and mood. */
   async 'POST /api/film/voice'({ req }) {
     const input = await bodyJson(req), lines = linesOf(input.lines);
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
-    if (!Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
+    const mine = input.voice === 'mine' && Buffer.from(typeof input.mine === 'string' ? input.mine : '', 'base64');
+    if (mine && !proven(mine, input.proof)) throw new HttpError(400, 'Please record your voice again.');
+    if (!mine && !Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
     spend(req, 'films');
-    return { audio: await speak(lines.map(({ say }) => (/[.?!।…]$/.test(say) ? say : `${say}.`)).join('\n\n'), input.language, NARRATORS[input.voice].voice) };
+    const script = lines.map(({ say }) => (/[.?!।…]$/.test(say) ? say : `${say}.`)).join('\n\n');
+    if (mine && script.length > 1000) throw new HttpError(400, 'That is too much to say in your voice. Make some lines shorter.');
+    return { audio: mine ? await speakLike(mine, script, input.language) : await speak(script, input.language, NARRATORS[input.voice].voice) };
   },
 
   /** What the slides after the post say. None, if the story is a single moment. */

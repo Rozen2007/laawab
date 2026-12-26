@@ -37,6 +37,14 @@ export async function speak(text, language, voice) {
   return out.audios[0];
 }
 
+/** Speaks in the voice of a short recording. The recording is sent along and not saved as a voice. Returns base64 MP3. */
+export async function speakLike(wav, text, language) {
+  const form = new FormData();
+  form.append('ref_audio', new Blob([wav], { type: 'audio/wav' }), 'voice.wav');
+  for (const [key, value] of Object.entries({ text, language_code: language, output_audio_codec: 'mp3' })) form.append(key, value);
+  return (await call('/voices/clone', { method: 'POST', body: form }, 60_000)).audio_b64;
+}
+
 /**
  * Asks models on Sarvam's Token Factory in order, and returns the first answer that `read` accepts.
  * Plain text on purpose: with a JSON schema the models skip their thinking, and long scripts came back cut off.

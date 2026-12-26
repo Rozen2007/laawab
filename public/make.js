@@ -3,7 +3,7 @@ import { covered, cutOff, numbered, pieces, whole } from './cover.js';
 import { board, Film, mend } from './film.js';
 import { loadFonts, render, resize } from './paint.js';
 import { pdf } from './pdf.js';
-import { api, commitsPicked, listenTo, press, readCommits, save, say } from './story.js';
+import { api, commitsPicked, listenTo, press, readCommits, record, save, say } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const FIXES = 2; // how often a design is sent back before we judge it as it is
@@ -194,15 +194,19 @@ press('download', 'changeStatus', async () => {
 
 // The film of the post they picked.
 let film = null, reel = null; // the player, and what it plays: { of, lines, audio, scenes, fonts, language }
-const VOICES = () => ({ language: $('filmLanguage').value, voice: $('filmVoice').value });
+let mine = null; // their own voice: { mine, proof }. It lives only in this page
+const inVoice = (voice) => (voice === 'mine' ? { voice, ...mine } : { voice });
+const needVoice = (voice) => { if (voice === 'mine' && !mine) throw new Error('Record your voice first, just above.'); };
+const VOICES = () => ({ language: $('filmLanguage').value, ...inVoice($('filmVoice').value) });
 async function shoot() {
   const from = chosen, story = material(), { language, voice } = VOICES(), hasPhoto = Boolean(photo) && from.poster.layers.some((l) => l.type === 'photo');
+  needVoice(voice);
   $('filmBox').hidden = true; film?.stop();
   say('filmStatus', 'Writing what is said');
   const { lines } = await api('film/lines', { ...story, idea: from.idea, language });
   say('filmStatus', 'Recording the voice and laying out the scenes');
   const base = { ...story, lines, poster: from.poster, hasPhoto };
-  const [first, { audio }] = await Promise.all([api('film/scenes', { ...base, ...(hasPhoto && withPhoto()) }), api('film/voice', { lines, language, voice })]);
+  const [first, { audio }] = await Promise.all([api('film/scenes', { ...base, ...(hasPhoto && withPhoto()) }), api('film/voice', { lines, language, ...inVoice(voice) })]);
   await loadFonts(first.fonts);
   const trial = new Film(document.createElement('canvas'));
   const seen = async (made) => { // laid out, measured, and timed against the real voice
@@ -247,6 +251,7 @@ press('saveFilm', 'saveStatus', async () => {
 press('revoice', 'spokenStatus', async () => {
   const now = $('spoken').value.split('\n').map((l) => l.trim()).filter(Boolean);
   if (now.length !== reel.lines.length) throw new Error(`The film has ${reel.lines.length} scenes, so it needs ${reel.lines.length} lines.`);
+  needVoice($('filmVoice').value);
   say('spokenStatus', 'Recording it');
   const was = reel, lines = was.lines.map((l, i) => ({ ...l, say: now[i], ...(was.language === 'en-IN' && { english: now[i] }) })); film.stop();
   const { audio } = await api('film/voice', { lines, language: was.language, voice: $('filmVoice').value });
@@ -319,4 +324,14 @@ readCommits();
 const hello = await api('hello').catch(() => null);
 $('offline').hidden = Boolean(hello?.live);
 for (const [id, list] of [['filmLanguage', hello?.languages], ['filmVoice', hello?.narrators]]) for (const [value, name] of Object.entries(list ?? {})) $(id).add(new Option(name, value));
+$('filmVoice').add(new Option('My own voice', 'mine'));
+$('filmVoice').onchange = () => { $('mineBox').hidden = $('filmVoice').value !== 'mine'; };
+$('passage').onchange = () => { $('reading').textContent = hello?.passages?.[$('passage').value] ?? ''; };
+$('passage').onchange();
+record('mic4', 'mic4Status', 'Checking it', async (wav) => {
+  const { proof } = await api('film/mine', wav, { 'X-Passage': $('passage').value });
+  const bytes = new Uint8Array(await wav.arrayBuffer()); let s = '';
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  mine = { mine: btoa(s), proof }; say('mic4Status', 'Got it. Your films now speak in your voice until you close this page.');
+}, { most: 14.5 });
 for (const id of ['next', 'mic', 'fetch']) $(id).disabled = !hello?.live;

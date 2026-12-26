@@ -40,7 +40,7 @@ export class Recorder {
   }
 
   /** Resolves with a WAV blob, or null if nobody spoke. `onLevel` gets 0 to 1 for the animation. */
-  record(onLevel) {
+  record(onLevel, { most = MAX_SECONDS } = {}) {
     const chunks = [];
     const rate = this.ctx.sampleRate;
     let elapsed = 0, quiet = 0, floor = 0.01, spoke = 0;
@@ -63,7 +63,7 @@ export class Recorder {
         elapsed += dt;
         if (loud) { spoke += dt; quiet = 0; } else quiet += dt;
         onLevel(Math.min(1, rms * 8));
-        if (elapsed > MAX_SECONDS) finish(spoke > 0.2);
+        if (elapsed > most) finish(spoke > 0.2);
         else if (spoke > 0.2 && quiet > END_SILENCE) finish(true);
         else if (spoke <= 0.2 && elapsed > GIVE_UP) finish(false);
       };

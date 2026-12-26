@@ -4,9 +4,9 @@ import { Recorder } from './recorder.js';
 const $ = (id) => document.getElementById(id);
 export const say = (id, text, bad = false) => { $(id).textContent = text; $(id).classList.toggle('bad', bad); };
 
-export async function api(path, body) {
+export async function api(path, body, headers) {
   const wav = body instanceof Blob;
-  const res = await fetch(`api/${path}`, body && { method: 'POST', headers: { 'Content-Type': wav ? 'audio/wav' : 'application/json' }, body: wav ? body : JSON.stringify(body) });
+  const res = await fetch(`api/${path}`, body && { method: 'POST', headers: { 'Content-Type': wav ? 'audio/wav' : 'application/json', ...headers }, body: wav ? body : JSON.stringify(body) });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error || 'Something went wrong. Please try again.');
   return out;
@@ -30,6 +30,15 @@ const recorder = new Recorder();
 let mic = null;
 /** A button that writes down what somebody says, at the end of a text box. */
 export function listenTo(button, status, box) {
+  record(button, status, 'Writing it down', async (wav) => {
+    const { text } = await api('hear', wav);
+    if (!text) return say(status, "I couldn't make that out. Try once more, or type it.");
+    $(box).value = `${$(box).value.trim()} ${text}`.trim();
+    say(status, 'Got it. Tap again to add more.');
+  });
+}
+/** A microphone button that hands over what it recorded. */
+export function record(button, status, busy, use, options) {
   const label = (state, text) => { $(button).dataset.state = state; $(button).lastChild.textContent = text; };
   const idle = $(button).lastChild.textContent;
   $(button).onclick = async () => {
@@ -41,15 +50,12 @@ export function listenTo(button, status, box) {
       await mic.resume();
       if (!recorder.node) await recorder.open(mic);
       label('listening', 'Tap when done'); say(status, 'Listening');
-      const wav = await recorder.record((level) => $(button).style.setProperty('--level', level));
+      const wav = await recorder.record((level) => $(button).style.setProperty('--level', level), options);
       if (!wav) return say(status, "I didn't hear anything. Try again, a little closer.");
-      label('thinking', 'Writing it down');
-      const { text } = await api('hear', wav);
-      if (!text) return say(status, "I couldn't make that out. Try once more, or type it.");
-      $(box).value = `${$(box).value.trim()} ${text}`.trim();
-      say(status, 'Got it. Tap again to add more.');
+      label('thinking', busy);
+      await use(wav);
     } catch (err) {
-      say(status, err.name === 'NotAllowedError' ? 'The microphone is blocked. You can type instead.' : err.message, true);
+      say(status, err.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page in your browser’s settings.' : err.message, true);
     } finally { label('idle', idle); }
   };
 }

@@ -1,6 +1,7 @@
 // Stands in for api.sarvam.ai in tests only, with fixed answers.
 import http from 'node:http';
 export const seen = [];
+export const heard = { text: '' }; // what speech to text answers, if not the usual
 export const drafts = { x: 'One missing bracket cost me three hours. #winning @someone', linkedin: 'I lost three hours to one bracket, and I looked everywhere else first.\n\n\n\nIt works now. #blessed' };
 export const poster = `Here you go:
 \`\`\`json
@@ -55,8 +56,8 @@ export async function startStub(audio) {
     const found = answers.find(([mark]) => body.messages?.[0].content.includes?.(mark))?.[1];
     const words = (typeof found === 'function' ? found(body.messages[1].content) : found)
       ?? (body.messages?.[0].content.includes('[LINKEDIN]') ? `[X]\n${drafts.x}\n[LINKEDIN]\n${drafts.linkedin}` : 'no idea');
-    const out = req.url === '/speech-to-text' ? { transcript: 'Raat teen baje tak bug mila hi nahin, phir dekha bracket band nahin tha.', language_code: 'hi-IN' }
-      : req.url === '/text-to-speech' ? { audios: [audio] } : { choices: [{ message: { content: words } }] };
+    const out = req.url === '/speech-to-text' ? { transcript: heard.text || 'Raat teen baje tak bug mila hi nahin, phir dekha bracket band nahin tha.', language_code: 'hi-IN' }
+      : req.url === '/voices/clone' ? { audio_b64: audio } : req.url === '/text-to-speech' ? { audios: [audio] } : { choices: [{ message: { content: words } }] };
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(out));
   });

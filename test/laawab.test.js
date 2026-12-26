@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { poster, seen, startGithub, startStub } from './stub-sarvam.js';
+import { heard, poster, seen, startGithub, startStub } from './stub-sarvam.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'laawab-'));
 process.env.SARVAM_API_KEY = 'test'; 
 const { server } = await import('../server.js');
 const store = await import('../store.js');
 const { hue, inventedNumbers, lookOf, looksLike, readIdeas } = await import('../designer.js');
+const { agreed, PASSAGES } = await import('../own-voice.js');
 const { cues } = await import('../public/camera.js');
 const { cleanScene, lastScene, readLines, readScenes } = await import('../film.js');
 const { lostWords, readSlides } = await import('../carousel.js');
@@ -187,6 +188,22 @@ test('tells a story with steps in slides, and says when there are none', async (
   assert.equal((await post('/api/slides', { ...base, deck: [], picture: card })).status, 400);
   assert.deepEqual(readSlides('ONE MOMENT'), []); assert.throws(() => readSlides('a | b | c'));
   assert.match(lostWords([{ layers: [{ type: 'word', cut: {}, text: 'saw it', y: 0, h: 90 }, { type: 'word', cut: {}, text: 'Then I', y: 200, h: 90 }] }], [words[1]])[0], /read from top to bottom/);
+});
+
+test('speaks in somebody\'s own voice only after they agreed out loud', async () => {
+  const clip = (s) => { const w = Buffer.alloc(44 + 32000 * s); wav.copy(w, 0, 0, 44); w.writeUInt32LE(36 + 32000 * s, 4); w.writeUInt32LE(32000 * s, 40); return w; };
+  const wav = Buffer.alloc(44); wav.write('RIFF', 0); wav.write('WAVE', 8); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(16000, 24); wav.writeUInt16LE(16, 34);
+  const mine = clip(8), send = (w) => post('/api/film/mine', w, { 'Content-Type': 'audio/wav' }), lines = [{ english: 'One.', say: 'One.' }, { english: 'Two.', say: 'Two.' }];
+  assert.equal((await send(mine)).status, 400); // they said something else
+  heard.text = PASSAGES.en.replace('happy', 'heavy');
+  assert.equal((await send(clip(3))).status, 400); assert.equal((await send(clip(16))).status, 400);
+  const { proof } = await (await send(mine)).json(), say = (more) => post('/api/film/voice', { lines, language: 'en-IN', voice: 'mine', ...more });
+  heard.text = '';
+  assert.equal((await say({ mine: mine.toString('base64') })).status, 400);
+  assert.equal((await say({ mine: clip(9).toString('base64'), proof })).status, 400); // another recording
+  assert.equal((await (await say({ mine: mine.toString('base64'), proof })).json()).audio, 'bXAz');
+  assert.ok(seen.at(-1).path === '/voices/clone' && !seen.some((s) => s.path === '/voices/create')); // nothing is saved
+  assert.ok(agreed(PASSAGES.hi, 'hi')); assert.ok(!agreed('this is a voice', 'en'));
 });
 
 test('finds the lines in one recording by its pauses', () => {
