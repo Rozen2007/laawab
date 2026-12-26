@@ -27,6 +27,7 @@ const idea = (n, kind) => `**LINE:** Line ${n}\nSMALL: I looked for one bracket 
 const LETTERS = [...'ABCDEFGHIJKL'];
 // What the design prompts get back, by a phrase in each prompt.
 const answers = [
+  ['thin red outlines', '2, 5, 5, 99'],
   ['Ask the one question', '"Who else was awake when the bracket broke?"'],
   ['Already used. Do not suggest', [idea(4, 'a kite caught on a tower'), idea(5, 'a river of buttons'), idea(6, 'a dog asleep on cables')].join('\n\n')],
   ['You are the creative director', [idea(1, 'a tin full of bells'), idea(2, 'one huge tree'), idea(3, 'a washing line of numbers')].join('\n\n')],

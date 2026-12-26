@@ -10,7 +10,7 @@ process.env.SARVAM_API_KEY = 'test'; process.env.DAILY_SHOW_LIMIT = '3'; process
 const { server } = await import('../server.js');
 const store = await import('../store.js');
 const { tidy } = await import('../writer.js');
-const { inventedNumbers, readIdeas } = await import('../designer.js');
+const { hue, inventedNumbers, lookOf, looksLike, readIdeas } = await import('../designer.js');
 const { cleanPoster, readPoster } = await import('../poster.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
@@ -115,7 +115,25 @@ test('lets only known layers, colours and faces into a post', () => {
 test('notices numbers that nobody mentioned', () => {
   const made = cleanPoster({ layers: [{ type: 'word', text: '6 loops' }, { type: 'text', text: '108 bells\nat 3 am' }] });
   assert.deepEqual(inventedNumbers(made, { name: '', story: 'It went round six times at 3 am', commits: [], answer: '' }), ['The number 108 was never told to us: remove it']);
+  const coins = cleanPoster({ layers: [{ type: 'word', text: 'Nine coins' }, { type: 'text', text: 'at three, one bell' }] });
+  assert.deepEqual(inventedNumbers(coins, { name: '', story: 'A bell rang at 3 am', commits: [], answer: '' }), ['The number nine was never told to us: remove it']);
   assert.throws(() => readIdeas('no ideas today'));
+});
+
+test('compares finished posts by how they look', () => {
+  assert.deepEqual(['#ffffff', '#fff', '#000000', '#d42828', '#b8f2d8', '#1c4030'].map(hue), ['white', 'white', 'black', 'red', 'pale green', 'deep green']);
+  const made = (paper, font) => cleanPoster({ paper, layers: [{ type: 'word', text: 'Rich', font, h: 400 }, { type: 'text', text: 'It was the bells.', font: 'Inter' }] });
+  const quiet = { kind: 'one small line', mood: 'quiet' }, loud = { kind: 'one huge word', mood: 'loud' };
+  const used = [`somebody else's idea ${lookOf(made('#d42828', 'Archivo'), quiet)}`];
+  assert.match(used[0], /\[quiet, red, Archivo\]$/);
+  assert.equal(looksLike(made('#d42828', 'Archivo'), loud, used).length, 1); // another idea, but the same paper and face
+  assert.deepEqual(looksLike(made('#1c4030', 'Archivo'), quiet, used), []);
+  assert.deepEqual(looksLike(made('#d42828', 'Archivo'), quiet, ['an old line without a look']), []);
+});
+
+test('asks which pieces of a screenshot are people', async () => {
+  assert.deepEqual(await (await post('/api/names', { picture: card, count: 5 })).json(), { marks: [2, 5] });
+  assert.equal((await post('/api/names', { picture: 'AAAA', count: 5 })).status, 400);
 });
 
 test('asks one question, replaces ideas that were used before, repairs facts, and designs', async () => {
@@ -135,8 +153,8 @@ test('asks one question, replaces ideas that were used before, repairs facts, an
   const changed = await (await post('/api/redesign', { ...again, wish: 'Make it 108 bells' })).json();
   assert.ok(!changed.faults.some((f) => f.includes('108'))); // now they did mention it
   assert.equal((await post('/api/redesign', { ...again, poster: 'nope' })).status, 400);
-  await post('/api/chosen', { idea: ideas[0] }); await store.load();
-  assert.deepEqual(store.usedPictures(), ['a tin full of bells', ideas[0].kind]);
+  await post('/api/chosen', { idea: ideas[0], poster: made.poster }); await store.load();
+  assert.deepEqual(store.usedPictures(), ['a tin full of bells', `${ideas[0].kind} ${lookOf(made.poster, ideas[0])}`]);
   assert.deepEqual(await (await fetch(`${base}/api/hall`)).json(), []);
   const posts = await (await post('/api/posts', { ...mine, picture: ideas[0].form, postLanguage: 'en' })).json();
   assert.deepEqual(posts.plan, []);

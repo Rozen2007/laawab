@@ -21,8 +21,8 @@
     <textarea id="story" rows="4" maxlength="3000" placeholder="I made an app that counts coins by the sound they make. The temple next door rang its bells and it told me I was rich."></textarea>
     <div class="talk"><button id="mic" class="mic" data-state="idle"><span></span>Say it instead</button><p class="status" id="micStatus" role="status">Any Indian language, up to 28 seconds at a time.</p></div>
     <label class="short">What is it called?<input id="name" maxlength="40" autocomplete="off"></label>
-    <label class="file" for="photo">Add a real screenshot or photo<small>An error, a chat, your desk. Posts with something real in them are the best ones. Crop out private things first, and ask before you show what others wrote.</small><input id="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-    <div id="photoRow" class="row" hidden><img id="photoSeen" alt="The picture you added"><button id="photoGone" class="quiet">Remove it</button></div>
+    <label class="file" for="photo">Add a real screenshot or photo<small>An error, a chat, your desk. Posts with something real in them are the best ones. I cover people’s names and pictures for you. Ask before you show what others wrote.</small><input id="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <div id="photoRow" class="row" hidden><canvas id="photoSeen" role="img" aria-label="The picture you added, with people covered"></canvas><button id="photoGone" class="quiet">Remove it</button></div>
     <p class="status" id="photoStatus" role="status"></p>
     <details><summary>Add your commits</summary>
       <p>They remember what you forgot. The repo has to be public.</p>
@@ -79,7 +79,7 @@
     </div>
   </section>
 </main>
-<footer><p>AI writes the ideas, the layouts and the captions, so check them. Your words, recordings, pictures and commits go to Sarvam’s models, and we don’t keep them. When you pick a post we keep one line about what kind it was, with nothing personal, so nobody else gets the same one. Laawab is a hackathon entry, not a Sarvam product.</p></footer>
+<footer><p>AI writes the ideas, the layouts and the captions, so check them. Your words, recordings, pictures and commits go to Sarvam’s models (a screenshot goes once uncovered, to find the names), and we don’t keep them. When you pick a post we keep one line about what kind it was, with nothing personal, so nobody else gets the same one. Laawab is a hackathon entry, not a Sarvam product.</p></footer>
 <script type="module" src="logo.js"></script>
 <script type="module" src="make.js"></script>
 </body>

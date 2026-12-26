@@ -108,12 +108,14 @@ The Sarvam key stays on the server and is never sent to the browser.
 There is no template, and no drawn scenes. Each post is one idea made of big type, flat colour and layout, or built around a real screenshot of yours.
 
 1. Say what you built and what went wrong. Add a screenshot if you have one. It asks you one question to find the odd little detail.
-2. It writes twelve ideas. A fact check repairs or drops anything you never said, an editor ranks the rest, and ideas that look like an earlier Laawab post are replaced. Three are left.
+2. It writes twelve ideas. A fact check repairs or drops anything you never said, an editor ranks the rest, and ideas that look like an earlier Laawab post are replaced. Three are left, each in its own mood: loud, quiet, elegant, plain, a sign, a thing from the story, or your picture.
 3. A model lays each one out as a list of flat layers: words, boxes, lines, simple signs, your picture. Your browser draws them. It measures the ink of every letter, so each word fills its box exactly and isn't cut off by accident.
-4. The browser reports what collides or is hard to read, a second model looks at the result, and the post is corrected. If it still isn't good enough it starts over once, and then drops that idea.
+4. The browser reports what collides or is hard to read, a second model looks at the result, and the post is corrected. It is also compared with earlier posts by how it looks, meaning its mood, paper colour and typeface, so a new idea can't come out as an old poster. If it still isn't good enough it starts over once, and then drops that idea.
 5. Pick one, change it by talking ("make it blue"), and download it with captions for X and LinkedIn.
 
-A post is data, never code. `poster.js` lets in only numbers, colours, words, simple shapes and typefaces from a fixed list. Your screenshot is only cropped, enlarged and framed, never altered.
+A post is data, never code. `poster.js` lets in only numbers, colours, words, simple shapes and typefaces from a fixed list. Your screenshot is only cropped, enlarged and framed, never altered, apart from the bars over people's names.
+
+Names and profile pictures in a screenshot are covered before anything is made from it. Your browser finds the separate pieces, a model says which of them are people, and your browser paints over those. Tap a bar to uncover it, such as your own name, or drag to cover more. It can miss one, so look before you go on.
 
 ## The comedy show
 
@@ -155,12 +157,12 @@ Without a key you can still open the comedy show, hang your card and watch a sil
 
 ## Privacy
 
-Your story, recordings, commits, screenshots, sample posts and card go to Sarvam's models. Posts and screenshots are not kept. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. Crop private things out of a screenshot before you add it, and ask before you show what somebody else wrote.
+Your story, recordings, commits, screenshots, sample posts and card go to Sarvam's models. Posts and screenshots are not kept. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
 
 For the comedy show, a finished show stays in the server's memory for about two hours, so you can hang it. Nothing is saved to disk unless you hang it. Then the card picture, title, name, track, captions and voices are kept, and anyone can see them. The browser that hung it can take it down, which deletes the files. `ADMIN_KEY` can take down any show.
 
 ## What has been checked
 
-Posts have been made with the real models from five stories, several times each, using the whole page in Chrome. Three posts take about 45 to 100 seconds. Quality varies: many could be posted as they are, some are plain, and sometimes one or two of the three are dropped. A wrong word can still slip in, so read every word before you post. The page fits a phone-sized window, but real phones have not been tested.
+Posts have been made with the real models from five stories, several times each, using the whole page in Chrome. Three posts take about 30 to 90 seconds. Quality varies: many could be posted as they are, some are plain, and sometimes one or two of the three are dropped. A wrong word can still slip in, so read every word before you post. The page fits a phone-sized window, but real phones have not been tested.
 
 For the show, scripts, post drafts, speech to text and voices have been run against the real Sarvam API, with a script and a voice in all 11 languages. Nobody has checked yet how natural each language sounds. A show takes about 15 to 35 seconds to write and voice. The browser tests use a stand-in for Sarvam. Still to check: real Studio cards, real GitHub repos and phones. Scripts can still slip in a detail you never mentioned, so watch the show before you post it.
