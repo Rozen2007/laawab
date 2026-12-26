@@ -23,12 +23,13 @@ const lay = (scene) => scene.layers.flatMap((l, n) => Array.from({ length: l.cop
 export class Film {
   constructor(canvas) { canvas.width = W; canvas.height = H; this.canvas = canvas; this.g = canvas.getContext('2d'); }
 
-  /** Works out when everything happens. `audio` is one recording of all the lines. */
-  async load({ scenes, lines, audio, fonts, photo }, ctx = (this.ctx ??= new AudioContext())) {
+  /** Works out when everything happens. `audio` is one recording of all the lines. `dub` is the same recording in another language, with the same timing, to be heard in its place. */
+  async load({ scenes, lines, audio, dub, fonts, photo }, ctx = (this.ctx ??= new AudioContext())) {
     this.stop();
     await loadFonts(fonts);
-    this.voice = await ctx.decodeAudioData(Uint8Array.from(atob(audio), (c) => c.charCodeAt(0)).buffer);
-    const said = cues(this.voice, lines.map((l) => l.say)), shift = LEAD - said[0].from;
+    const sound = (base64) => ctx.decodeAudioData(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer), spoken = await sound(audio);
+    this.voice = dub ? await sound(dub) : spoken;
+    const said = cues(spoken, lines.map((l) => l.say)), shift = LEAD - said[0].from;
     this.from = said[0].from;
     this.photo = photo;
     this.scenes = scenes.map((scene, i) => {

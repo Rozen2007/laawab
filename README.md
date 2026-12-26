@@ -52,6 +52,7 @@ Every model in Laawab runs on Sarvam AI. No other AI provider is used.
 | **Sarvam Prism**, Decisions API | Scores the ideas next to the editor, and flags sentences in a caption or a slide that you never said | `designer.js`, `weigh`, `writer.js`, `unsaid` | Yes |
 | **Mayura**, translation | Turns a caption into ten Indian languages or English | `sarvam.js`, `translate`, `writer.js`, `translatePost` | Yes |
 | **Voice cloning**, which Sarvam also offers in Content Studio | Speaks a film in your own voice, after you read out that you agree | `sarvam.js`, `speakLike`, `own-voice.js` | Yes |
+| **Content Studio**, dubbing | Turns a finished film into another of twelve languages, in the same voice and with the same timing | `sarvam.js`, `startDub`, `dub.js` | Yes |
 | **Bulbul v4 Flash**, text to speech | On trial for English and Hindi films. Off unless `BULBUL=v4-flash` is set | `film.js`, `voiceFor` | Yes |
 
 ## How you use it
@@ -107,6 +108,7 @@ flowchart LR
         LLM["Token Factory<br/>GLM 5.3, GLM 5.3 Flash,<br/>DeepSeek V4.1 Flash, Gemma 4"]
         TTS["Bulbul v3 and v4 Flash<br/>text to speech"]
         CLONE["Voice cloning<br/>your own voice"]
+        DUBBING["Content Studio dubbing<br/>the same voice, another language"]
         MAYURA["Mayura<br/>translation"]
         PRISM["Prism<br/>scores and checks"]
     end
@@ -133,6 +135,7 @@ flowchart LR
     SLIDES --> POSTER
     SARV --> TTS
     SARV --> CLONE
+    SARV --> DUBBING
     SARV --> MAYURA
     SARV --> PRISM
     API --> OWN
@@ -140,7 +143,7 @@ flowchart LR
     API --> FONTS
 
     classDef now fill:#ffc21a,stroke:#2a0a10,color:#2a0a10
-    class UI,SERIES,COVER,FILM,SCRIPT,SLIDES,TTS,CLONE,MAYURA,PRISM,OWN,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
+    class UI,SERIES,COVER,FILM,SCRIPT,SLIDES,TTS,CLONE,DUBBING,MAYURA,PRISM,OWN,MIC,FRAME,API,WRITER,SARV,GH,DESIGN,POSTER,STT,LLM,PAST,FONTS,HUB now
 ```
 
 The Sarvam key stays on the server and is never sent to the browser.
@@ -175,6 +178,12 @@ Press "Make the film" and your post gets a story: a voice tells what happened in
 
 Or choose "My own voice". You read a short text aloud that says you agree, Saaras checks that those words were spoken, and Sarvam's voice cloning speaks the film like you. The recording goes along with each film and is not saved as a voice. It stays in your page until you close it.
 
+### Dub it
+
+A finished film can be heard in another language: English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu or Assamese. Sarvam's Content Studio dubs the voice and keeps it the same voice, your own too if you used it. It takes about a minute. The dubbed voice is as long as the first one and pauses in nearly the same places, so the words on screen still land on time. They stay in the first language.
+
+Dubbing is the dearest step, at 40 rupees for a minute of film. So only a voice that Laawab made can be dubbed (the server signs each one), only up to 30 seconds, twice a day for each visitor and five times a day in all. "See a finished one" has a film dubbed into Tamil, which costs nothing to play.
+
 ## The way you talk
 
 Before it writes anything, a model listens to how you told the story, and to a few of your old posts if you add them: which languages you mix, how long your sentences are, what you do when something goes wrong. You see the result as a few sentences ("You state things precisely, then undercut them"), and you can change them. Everything written in your name follows them: the words on the post, the film, the slides and the captions. The fact check never sees them, so nothing in them can pass for a fact.
@@ -204,16 +213,17 @@ Measured on 26 December 2026, in rupees of Sarvam credits without tax, on single
 | A film with a voice | 1.8 | about 1 |
 | A carousel | 1.6 | 0.4 to 0.7 |
 | A caption in another language | | about 0.3 |
+| Dubbing a film | | 7 to 9 |
 
 Most of the money went to GLM 5.3 for layouts. Set side by side on the same ideas, GLM 5.3 Flash laid them out as well for about a tenth of the price, so GLM 5.3 now only writes where the wording matters most. Prism checks facts for about a paisa a time. `DEBUG_COST=1` prints the price of every call.
 
 ## Privacy
 
-Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab's server keeps none of it. Your last posts and the stories behind them stay in your own browser, and go along when you make the next one. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
+Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab's server keeps none of it. Your last posts and the stories behind them stay in your own browser, and go along when you make the next one. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. If you dub a film, its voice goes to Content Studio as a job, and Sarvam keeps the result there for a while. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
 
 ## What has been checked
 
-Mayura, Prism, voice cloning and Bulbul v4 Flash were each run with the real API on 26 December 2026. For voice cloning, one of Sarvam's own voices read the consent text. It has not been tried with a person's voice yet. Nobody who speaks Tamil or Telugu has read the translations.
+Mayura, Prism, voice cloning, Content Studio dubbing and Bulbul v4 Flash were each run with the real API on 26 December 2026. For voice cloning, one of Sarvam's own voices read the consent text. It has not been tried with a person's voice yet. Two real films were dubbed into Tamil. Both came back the same length as the original, and speech to text heard the same story in them. Nobody who speaks Tamil or Telugu has read the translations or listened to the dubbing.
 
 Posts have been made with the real models from five stories, several times each, using the whole page in Chrome. Three posts take about 30 to 90 seconds. Quality varies: many could be posted as they are, some are plain, and sometimes one or two of the three are dropped. A wrong word can still slip in, so read every word before you post. The page fits a phone-sized window, but real phones have not been tested.
 

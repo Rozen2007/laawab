@@ -1,10 +1,11 @@
 // A finished run to look at, start to end. Everything in it came out of Laawab once and was kept in example/run.json, so looking costs nothing.
 import { Film } from './film.js';
+import { hearing } from './hearing.js';
 import { loadFonts, render } from './paint.js';
 import { press, say } from './story.js';
 
 const $ = (id) => document.getElementById(id);
-let run = null, film = null;
+let run = null, film = null, dub; // dub: the language it is heard in, if not the one it was made in
 async function picture({ poster, fonts }, alt) {
   await loadFonts(fonts);
   return Object.assign(new Image(), { src: render({ poster }).canvas.toDataURL('image/jpeg', 0.9), alt });
@@ -23,6 +24,7 @@ async function show() {
     const caption = (lang) => { $('exampleCaption').textContent = lang === 'en-IN' ? got.x : got.other[lang]; $('exampleCaption').lang = lang; };
     $('exampleLanguage').onchange = () => caption($('exampleLanguage').value);
     caption('en-IN');
+    hearing($('exampleHeard'), { 'en-IN': 'English', 'ta-IN': 'Dubbed into Tamil' }, 'en-IN', (language) => { film?.stop(); film = null; dub = language; });
     run = got;
   }
   $('example').hidden = false; say('exampleStatus', 'It is below. Scroll down.');
@@ -33,7 +35,7 @@ press('showExample', 'exampleStatus', show);
 $('playExample').onclick = async () => {
   if (film?.halt) return film.stop();
   try {
-    if (!film) { const f = new Film($('exampleFilm')); await f.load(run.film); film = f; }
+    if (!film) { const f = new Film($('exampleFilm')); await f.load({ ...run.film, dub: run.dubs[dub] }); film = f; }
     $('playExample').textContent = 'Stop';
     await film.play();
   } catch (err) { film = null; say('exampleFilmStatus', `The film did not play. ${err.message}`, true); } finally { $('playExample').textContent = 'Play with sound'; }

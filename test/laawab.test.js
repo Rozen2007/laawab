@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { heard, poster, seen, startGithub, startStub } from './stub-sarvam.js';
+import { DUB, heard, poster, seen, startGithub, startStub } from './stub-sarvam.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'laawab-'));
 process.env.SARVAM_API_KEY = 'test'; 
@@ -206,6 +206,27 @@ test('speaks in somebody\'s own voice only after they agreed out loud', async ()
   assert.equal((await (await say({ mine: mine.toString('base64'), proof })).json()).audio, 'bXAz');
   assert.ok(seen.at(-1).path === '/voices/clone' && !seen.some((s) => s.path === '/voices/create')); // nothing is saved
   assert.ok(agreed(PASSAGES.hi, 'hi')); assert.ok(!agreed('this is a voice', 'en'));
+});
+
+test('dubs only a voice that Laawab made, and only a few times a day', async () => {
+  const { mp3Seconds } = await import('../dub.js'), lines = [{ english: 'One.', say: 'One.' }, { english: 'Two.', say: 'Two.' }];
+  const mp3 = (s) => { const m = Buffer.alloc(16_000 * s); m.writeUInt32BE(0xfff3c0c4, 0); return m; }; // 128 kbit a second, like Bulbul's
+  assert.deepEqual([mp3Seconds(mp3(12)), mp3Seconds(Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 10]), Buffer.alloc(10), mp3(3)])), mp3Seconds(Buffer.from('nope'))], [12, 3, 0]);
+  const voiced = async (s) => { stub.audio = mp3(s).toString('base64'); const out = await (await post('/api/film/voice', { lines, language: 'en-IN', voice: 'dry' })).json(); stub.audio = 'bXAz'; return out; };
+  const good = await voiced(12), dub = (more) => post('/api/film/dub', { ...good, from: 'en-IN', language: 'ta-IN', ...more });
+  assert.equal((await dub({ proof: undefined })).status, 400);
+  assert.equal((await dub({ audio: mp3(13).toString('base64') })).status, 400); // not the one we made
+  assert.equal((await dub({ language: 'en-IN' })).status, 400); assert.equal((await dub({ language: 'toString' })).status, 400);
+  assert.equal((await dub(await voiced(31))).status, 400); // too long
+  assert.ok(!seen.some((s) => s.path.startsWith('/dubbing'))); // nothing was paid for so far
+  const { id } = await (await dub()).json(), look = async () => (await post('/api/film/dubbed', { id, language: 'ta-IN' })).json();
+  assert.equal(id, DUB);
+  assert.equal(seen.find((s) => s.path === '/storage/in').key, undefined); // the key goes to Sarvam only
+  assert.deepEqual(seen.find((s) => s.path === '/dubbing/jobs').body.target_langs, ['ta-IN']);
+  assert.deepEqual(await look(), { progress: 40 });
+  assert.equal(Buffer.from((await look()).audio, 'base64').toString(), 'dubbed');
+  assert.equal((await post('/api/film/dubbed', { id: '../../x', language: 'ta-IN' })).status, 400);
+  assert.equal((await dub()).status, 200); assert.equal((await dub()).status, 429); // two for each visitor
 });
 
 test('finds the lines in one recording by its pauses', () => {

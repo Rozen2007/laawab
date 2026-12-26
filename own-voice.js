@@ -7,7 +7,7 @@ export const PASSAGES = {
   hi: 'यह मेरी अपनी आवाज़ है, और Laawab इस film के लिए इसकी नकल कर सकता है। मैंने कुछ बनाया, वह टूट गया, और मैं दोस्त को ऐसे ही बताता हूँ।',
 };
 const secret = randomBytes(32); // new at every start, so an old proof never opens anything
-const sign = (wav) => createHmac('sha256', secret).update(wav).digest();
+const sign = (sound, what) => createHmac('sha256', secret).update(`${what} `).update(sound).digest();
 const words = (s) => s.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? [];
 
 /** Did they really read the sentence? Speech to text gets a word or two wrong, so most of the words are enough, but never without the ones that agree. */
@@ -16,8 +16,9 @@ export function agreed(heard, language) {
   return must.every((w) => said.has(w)) && wanted.filter((w) => said.has(w)).length >= wanted.length * 0.7;
 }
 export const seconds = (wav) => (wav.length - 44) / 32_000; // our recordings are 16 kHz, 16 bit, one channel
-export const prove = (wav) => sign(wav).toString('base64');
-export function proven(wav, proof) {
-  const given = Buffer.from(typeof proof === 'string' ? proof : '', 'base64'), real = sign(wav);
+/** A note that a sound passed our own checks: `mine` is a recording of somebody who agreed, `film` is a voice that Laawab made. */
+export const prove = (sound, what) => sign(sound, what).toString('base64');
+export function proven(sound, what, proof) {
+  const given = Buffer.from(typeof proof === 'string' ? proof : '', 'base64'), real = sign(sound, what);
   return given.length === real.length && timingSafeEqual(given, real);
 }

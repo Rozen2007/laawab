@@ -56,7 +56,7 @@
     <div id="threePosts" class="strip"></div>
     <div class="told">
       <div><h3>The first one, turned pink, as a film</h3><canvas id="exampleFilm" width="1080" height="1350" role="img" aria-label="A short film made of words, which ends on the post"></canvas>
-        <div class="row"><button id="playExample">Play with sound</button></div><p class="status" id="exampleFilmStatus" role="status"></p></div>
+        <div id="exampleHeard" class="row" role="group" aria-label="Language you hear"></div><div class="row"><button id="playExample">Play with sound</button></div><p class="status" id="exampleFilmStatus" role="status"></p></div>
       <div><h3>The caption for X</h3><label>In<select id="exampleLanguage"><option value="en-IN">English, the way they talk</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option><option value="bn-IN">Bengali</option></select></label><p id="exampleCaption"></p></div>
     </div>
     <h3>And as a carousel</h3>
@@ -107,6 +107,11 @@
           <canvas id="film" role="img" aria-label="Your film"></canvas>
           <div class="row"><button id="playFilm">Play</button><button id="saveFilm" class="quiet">Save the video</button></div>
           <p class="status" id="saveStatus" role="status"></p>
+          <h3>Same voice, another language</h3>
+          <div id="heard" class="row" role="group" aria-label="Language you hear" hidden></div>
+          <label>Dub it into<select id="dubLanguage"></select></label>
+          <button id="dub">Dub the film</button>
+          <p class="status" id="dubStatus" role="status">Takes about a minute, with Sarvam’s Content Studio. The words on screen stay as they are.</p>
           <details><summary>Change what is said</summary>
             <label>One line for each scene<textarea id="spoken" rows="6" maxlength="1400"></textarea></label>
             <button id="revoice" class="quiet">Say it this way</button>
@@ -157,7 +162,7 @@
   <p>AI writes the ideas, the layouts, the films and the captions, and speaks the films, so check them. Laawab is a hackathon entry, not a Sarvam product.</p>
   <details><summary>What happens to what you give me</summary>
     <p>My server saves none of it: your words, recordings, screenshots, commits and films are gone when you close the page, unless you download them. Your own browser remembers your last posts and the stories behind them, so that the next one can go on from there. They stay on your device, and go to the AI models only when you make the next one. “Forget them all” deletes them.</p>
-    <p>To do the work, they are sent to Sarvam’s AI models, and Sarvam may keep a copy in Laawab’s account. A screenshot goes there once uncovered, to find the names. After that only the covered one is used. If you use your own voice in a film, the recording goes there with each film you make, and I never save it as a voice. Don’t add anything secret.</p>
+    <p>To do the work, they are sent to Sarvam’s AI models, and Sarvam may keep a copy in Laawab’s account. A screenshot goes there once uncovered, to find the names. After that only the covered one is used. If you use your own voice in a film, the recording goes there with each film you make, and I never save it as a voice. If you dub a film, its voice goes to Sarvam’s Content Studio. Don’t add anything secret.</p>
     <p>When you pick a post, I save one line about what kind it was, such as “one huge word on yellow”, so that nobody else gets the same one. To share the free use fairly, I count what each internet address makes, in a scrambled form that is thrown away each day. The typefaces come from Google Fonts.</p>
   </details>
 </footer>

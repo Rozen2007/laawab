@@ -3,11 +3,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { askOne, design, findIdeas, inventedNumbers, looksLike, lookOf, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
 import { drawSlides, dropStrays, fixSlides, lostWords, writeSlides } from './carousel.js';
+import { dub, DUB_LANGUAGES, forDub, LONGEST, mp3Seconds } from './dub.js';
 import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, voiceFor, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
 import { addressOf, tooDear, use } from './limits.js';
-import { cost, listen, speak, speakLike } from './sarvam.js';
+import { cost, dubbed, listen, speak, speakLike } from './sarvam.js';
 import { agreed, PASSAGES, prove, proven, seconds } from './own-voice.js';
 import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
@@ -26,6 +27,7 @@ class HttpError extends Error {
 function spend(req, kind) {
   const full = tooDear(cost()) ? 'all' : use(kind, addressOf(req));
   if (full === 'each') throw new HttpError(429, 'That is as much as one person can make here in a day. Download what you like now, and come back tomorrow for more.');
+  if (full && kind === 'dubs' && !tooDear(cost())) throw new HttpError(429, 'All the dubbing for today is used up. Everything else still works, and there is more tomorrow.');
   if (full) throw new HttpError(429, 'Laawab has made all it can for today. Please come back tomorrow.');
 }
 
@@ -94,7 +96,7 @@ function linesOf(given) {
 
 const routes = {
   'GET /api/hello': async ({ req }) => ({ live: Boolean(process.env.SARVAM_API_KEY), counted: Boolean(process.env.VISITOR_HEADER && req.headers[process.env.VISITOR_HEADER.toLowerCase()]), // whether each visitor has their own limit
-    languages: LANGUAGES, captionLanguages: CAPTION_LANGUAGES, passages: PASSAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
+    languages: LANGUAGES, captionLanguages: CAPTION_LANGUAGES, dubLanguages: DUB_LANGUAGES, passages: PASSAGES, narrators: Object.fromEntries(Object.entries(NARRATORS).map(([id, { is }]) => [id, is])) }),
 
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);
@@ -195,7 +197,7 @@ const routes = {
     if (seconds(wav) > 15) throw new HttpError(400, 'That was too long. Read only the sentence, a little faster.');
     spend(req, 'calls');
     if (!agreed(await listen(wav), language)) throw new HttpError(400, 'I couldn’t hear the whole sentence. Read it again as it is written, somewhere quiet.');
-    return { proof: prove(wav) };
+    return { proof: prove(wav, 'mine') };
   },
 
   /** The voice of a film, in one take: lines recorded one by one each came back in a slightly different pitch and mood. */
@@ -203,12 +205,33 @@ const routes = {
     const input = await bodyJson(req), lines = linesOf(input.lines);
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     const mine = input.voice === 'mine' && Buffer.from(typeof input.mine === 'string' ? input.mine : '', 'base64');
-    if (mine && !proven(mine, input.proof)) throw new HttpError(400, 'Please record your voice again.');
+    if (mine && !proven(mine, 'mine', input.proof)) throw new HttpError(400, 'Please record your voice again.');
     if (!mine && !Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
     spend(req, 'films');
     const script = lines.map(({ say }) => (/[.?!।…]$/.test(say) ? say : `${say}.`)).join('\n\n');
     if (mine && script.length > 1000) throw new HttpError(400, 'That is too much to say in your voice. Make some lines shorter.');
-    return { audio: mine ? await speakLike(mine, script, input.language) : await speak(script, input.language, voiceFor(input.voice, input.language)) };
+    const audio = mine ? await speakLike(mine, script, input.language) : await speak(script, input.language, voiceFor(input.voice, input.language));
+    return { audio, proof: prove(Buffer.from(audio, 'base64'), 'film') }; // so that only voices made here can be dubbed
+  },
+
+  /** Starts dubbing the voice of a film into another language, in the same voice. */
+  async 'POST /api/film/dub'({ req }) {
+    const input = await bodyJson(req), voice = Buffer.from(text(input.audio, MAX_BODY), 'base64');
+    if (!Object.hasOwn(LANGUAGES, input.from) || !Object.hasOwn(DUB_LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
+    if (forDub(input.from) === input.language) throw new HttpError(400, 'The film is already in that language. Pick another.');
+    if (!proven(voice, 'film', input.proof)) throw new HttpError(400, 'Please make the film again first. Its voice is too old to dub.');
+    const long = mp3Seconds(voice);
+    if (!long) throw new HttpError(400, 'Could not read the voice of that film.');
+    if (long > LONGEST) throw new HttpError(400, `Only films of up to ${LONGEST} seconds can be dubbed. Shorten a line first.`);
+    spend(req, 'dubs');
+    return { id: await dub(voice, input.from, input.language) };
+  },
+
+  /** The dubbed voice once it is ready, or how far it is. */
+  async 'POST /api/film/dubbed'({ req }) {
+    const { id, language } = await bodyJson(req);
+    if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(id) || !Object.hasOwn(DUB_LANGUAGES, language)) throw new HttpError(400, 'Could not find that film.');
+    return dubbed(id, language);
   },
 
   /** What the slides after the post say. None, if the story is a single moment. */

@@ -79,6 +79,31 @@ export async function speakLike(wav, text, language) {
   return out.audio_b64;
 }
 
+const PER_MINUTE = 40; // rupees for a minute of dubbing into one language
+/** Content Studio's dubbing: starts turning a recording into another language in the same voice. Returns the job's id. */
+export async function startDub(mp3, from, to, seconds) {
+  const { data } = await call('/dubbing/jobs', json({ src_lang: from, target_langs: [to], export_options: ['audio'], voice_cloning: true, num_speakers: 1, job_name: 'Laawab film' }));
+  const sent = await fetch(data.upload_url, { method: 'PUT', headers: { 'Content-Type': 'audio/mpeg', 'x-ms-blob-type': 'BlockBlob' }, body: mp3, signal: AbortSignal.timeout(30_000) }); // to storage, so without the key
+  if (!sent.ok) throw new Error(`The film could not be handed over for dubbing: ${sent.status}`);
+  await call(`/dubbing/jobs/${data.job_id}/start`, json({}));
+  paid += seconds / 60 * PER_MINUTE;
+  if (process.env.DEBUG_COST) console.error(`COST ${(seconds / 60 * PER_MINUTE).toFixed(3)} dubbing ${seconds.toFixed(1)} s`);
+  return data.job_id;
+}
+
+/** The dubbed voice as base64 WAV once it is ready, or else how far it is, in percent. */
+export async function dubbed(id, language) {
+  const { data: job } = await call(`/dubbing/jobs/${id}/live-status`, {});
+  if (job.status === 'failed' || job.status === 'deleted') throw new Error(`Dubbing ${id} ${job.status}: ${job.error_message}`);
+  if (job.status !== 'completed' && job.status !== 'partial_failure') return { progress: job.progress ?? 0 };
+  const { data } = await call(`/dubbing/jobs/${id}/export-status?limit=20`, {}), made = data.exports.find((e) => e.target_language === language && e.export_type === 'audio');
+  if (made?.status === 'failed') throw new Error(`Dubbing ${id} made no sound.`);
+  if (!made?.download_url) return { progress: 95 };
+  const res = await fetch(made.download_url, { signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`The dubbed voice could not be fetched: ${res.status}`);
+  return { audio: Buffer.from(await res.arrayBuffer()).toString('base64') };
+}
+
 /**
  * Asks models on Sarvam's Token Factory in order, and returns the first answer that `read` accepts.
  * Plain text on purpose: with a JSON schema the models skip their thinking, and long scripts came back cut off.

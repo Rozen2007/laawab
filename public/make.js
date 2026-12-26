@@ -1,5 +1,6 @@
 // One post and its captions, from one person's own story.
 import { covered, cutOff, numbered, pieces, whole } from './cover.js';
+import { hearing } from './hearing.js';
 import { board, Film, mend } from './film.js';
 import { loadFonts, render, resize } from './paint.js';
 import { pdf } from './pdf.js';
@@ -210,7 +211,7 @@ async function shoot() {
   const { lines } = await api('film/lines', { ...story, idea: from.idea, language });
   say('filmStatus', 'Recording the voice and laying out the scenes');
   const base = { ...story, lines, poster: from.poster, hasPhoto };
-  const [first, { audio }] = await Promise.all([api('film/scenes', { ...base, ...(hasPhoto && withPhoto()) }), api('film/voice', { lines, language, ...inVoice(voice) })]);
+  const [first, { audio, proof }] = await Promise.all([api('film/scenes', { ...base, ...(hasPhoto && withPhoto()) }), api('film/voice', { lines, language, ...inVoice(voice) })]);
   await loadFonts(first.fonts);
   const trial = new Film(document.createElement('canvas'));
   const seen = async (made) => { // laid out, measured, and timed against the real voice
@@ -229,9 +230,9 @@ async function shoot() {
     } catch { break; } // the film we have is still a film
   }
   if (chosen !== from) return; // they picked or changed the post meanwhile
-  reel = { lines, audio, scenes: mend(best.scenes), fonts: best.fonts, photo: photo?.full, language };
+  reel = { lines, audio, proof, dubs: {}, scenes: mend(best.scenes), fonts: best.fonts, photo: photo?.full, language };
   film ??= new Film($('film'));
-  await film.load(reel);
+  await film.load(reel); showHeard();
   $('spoken').value = lines.map((l) => l.say).join('\n');
   $('filmBox').hidden = false; say('filmStatus', 'Watch it once before you post. Every word was written by AI.'); say('saveStatus', '');
   $('film').scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -258,9 +259,40 @@ press('revoice', 'spokenStatus', async () => {
   needVoice($('filmVoice').value);
   say('spokenStatus', 'Recording it');
   const was = reel, lines = was.lines.map((l, i) => ({ ...l, say: now[i], ...(was.language === 'en-IN' && { english: now[i] }) })); film.stop();
-  const { audio } = await api('film/voice', { lines, language: was.language, ...inVoice($('filmVoice').value) });
+  const { audio, proof } = await api('film/voice', { lines, language: was.language, ...inVoice($('filmVoice').value) });
   if (reel !== was) return;
-  reel = { ...was, lines, audio }; await film.load(reel); say('spokenStatus', 'Done. Press play.');
+  reel = { ...was, lines, audio, proof, dubs: {} }; await film.load(reel); showHeard(); say('spokenStatus', 'Done. Press play.');
+});
+
+// The film's voice in other languages, by Content Studio.
+const DUBS = () => hello?.dubLanguages ?? {}, sameAs = (language) => (language === 'od-IN' ? 'or-IN' : language);
+/** What can be heard, and what can still be dubbed. */
+function showHeard(now = sameAs(reel.language)) {
+  const own = sameAs(reel.language), made = [own, ...Object.keys(reel.dubs)];
+  hearing($('heard'), Object.fromEntries(made.map((l) => [l, l === own ? hello.languages[reel.language] : DUBS()[l]])), now, async (language) => {
+    const of = reel; await film.load({ ...of, dub: of.dubs[language] });
+    if (of === reel) say('saveStatus', '');
+  });
+  $('heard').hidden = made.length < 2;
+  $('dubLanguage').replaceChildren(...Object.entries(DUBS()).filter(([l]) => !made.includes(l)).map(([l, name]) => new Option(name, l)));
+}
+press('dub', 'dubStatus', async () => {
+  const of = reel, language = $('dubLanguage').value;
+  say('dubStatus', 'Handing it over');
+  const { id } = await api('film/dub', { audio: of.audio, proof: of.proof, from: of.language, language });
+  for (let tries = 0, missed = 0; tries < 90; tries++) {
+    say('dubStatus', `Dubbing into ${DUBS()[language]}. It takes about a minute.`);
+    await new Promise((r) => { setTimeout(r, 4000); });
+    if (of !== reel) return say('dubStatus', 'You changed the film meanwhile. Dub the new one if you like.');
+    let got;
+    try { got = await api('film/dubbed', { id, language }); missed = 0; } catch (err) { if (++missed > 2) throw err; continue; } // one bad answer is not the end: it is already paid for
+    if (!got.audio) continue;
+    if (of !== reel) return;
+    of.dubs[language] = got.audio;
+    await film.load({ ...of, dub: got.audio }); showHeard(language);
+    return say('dubStatus', `Done. Press play. Ask someone who speaks ${DUBS()[language]} to listen before you post it.`);
+  }
+  throw new Error('That is taking too long. Please try again later.');
 });
 
 // The carousel: the post they picked, and what happened next.
