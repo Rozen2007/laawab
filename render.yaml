@@ -1,0 +1,13 @@
+# Lets Render (render.com) set Laawab up from this repo. The key is asked for once on their page and never stored here.
+services:
+  - type: web
+    name: laawab
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/hello
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: VISITOR_HEADER
+        value: cf-connecting-ip

@@ -5,6 +5,7 @@ import { askOne, design, findIdeas, inventedNumbers, looksLike, lookOf, MOODS, n
 import { cleanScene, drawScenes, fixScenes, LANGUAGES, lastScene, NARRATORS, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
+import { addressOf, use } from './limits.js';
 import { listen, speak } from './sarvam.js';
 import { cleanPoster, lettering } from './poster.js';
 import * as store from './store.js';
@@ -15,20 +16,15 @@ const MAX_BODY = 1_000_000; // about 31 seconds of speech, or a picture with its
 const MAX_CARD = 600_000;
 const PUBLIC = path.join(import.meta.dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const spent = { day: '', calls: 0, pictures: 0, films: 0 };
-
-const callLimit = () => Number(process.env.DAILY_CALL_LIMIT || 600);
-const pictureLimit = () => Number(process.env.DAILY_PICTURE_LIMIT || 300);
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-function spend(kind, limit) {
-  const today = new Date().toISOString().slice(0, 10);
-  if (spent.day !== today) Object.assign(spent, { day: today, calls: 0, pictures: 0, films: 0 });
-  if (spent[kind] >= limit) throw new HttpError(429, 'Laawab has made all it can for today. Please come back tomorrow.');
-  spent[kind]++;
+function spend(req, kind) {
+  const full = use(kind, addressOf(req));
+  if (full === 'each') throw new HttpError(429, 'That is as much as one person can make here in a day. Download what you like now, and come back tomorrow for more.');
+  if (full) throw new HttpError(429, 'Laawab has made all it can for today. Please come back tomorrow.');
 }
 
 async function body(req) {
@@ -99,27 +95,27 @@ const routes = {
   async 'POST /api/hear'({ req }) {
     const wav = await body(req);
     if (!isOurWav(wav)) throw new HttpError(400, 'Could not read that recording.');
-    spend('calls', callLimit());
+    spend(req, 'calls');
     return { text: await listen(wav) };
   },
 
   async 'POST /api/question'({ req }) {
     const given = material(await bodyJson(req));
-    spend('calls', callLimit());
+    spend(req, 'calls');
     const shown = given.photo ? await readPicture(given.photo).catch(() => '') : '';
     return { question: await askOne({ ...given, shown }), shown };
   },
 
   async 'POST /api/ideas'({ req }) {
     const given = material(await bodyJson(req));
-    spend('calls', callLimit());
+    spend(req, 'calls');
     return findIdeas(given, store.usedPictures());
   },
 
   async 'POST /api/design'({ req }) {
     const input = await bodyJson(req);
     const given = material(input), idea = ideaOf(input.idea);
-    spend('pictures', pictureLimit());
+    spend(req, 'pictures');
     return finished(await design(given, idea), given, idea);
   },
 
@@ -128,7 +124,7 @@ const routes = {
     const input = await bodyJson(req);
     const given = material(input), idea = ideaOf(input.idea), wish = text(input.wish, 400), poster = posterOf(input.poster);
     const faults = (Array.isArray(input.faults) ? input.faults : []).slice(0, 20).map((f) => text(f, 220)).filter(Boolean);
-    spend('pictures', pictureLimit());
+    spend(req, 'pictures');
     // What the person asks for is also something they told us, so a number in it is not invented.
     const told = wish ? { ...given, answer: `${given.answer} ${wish}`.trim() } : given;
     return finished(await redesign(told, idea, { poster, faults, wish, picture: jpeg(input.picture), hasPhoto: input.hasPhoto === true }), told, wish ? null : idea);
@@ -138,14 +134,14 @@ const routes = {
   async 'POST /api/review'({ req }) {
     const input = await bodyJson(req);
     const given = material(input), idea = ideaOf(input.idea), poster = posterOf(input.poster);
-    spend('calls', callLimit());
+    spend(req, 'calls');
     return review(given, idea, { poster, picture: jpeg(input.picture) });
   },
 
   /** Says which numbered marks on a screenshot are people's names or pictures, so that the browser can cover them. */
   async 'POST /api/names'({ req }) {
     const { picture, count } = await bodyJson(req);
-    spend('calls', callLimit());
+    spend(req, 'calls');
     return { marks: await nameMarks(jpeg(picture), Math.max(1, Math.min(200, Math.trunc(Number(count)) || 1))) };
   },
 
@@ -153,7 +149,7 @@ const routes = {
   async 'POST /api/chosen'({ req }) {
     const input = await bodyJson(req), idea = ideaOf(input.idea);
     const look = input.poster ? ` ${lookOf(posterOf(input.poster), idea)}` : '';
-    spend('calls', callLimit());
+    spend(req, 'calls');
     await store.usePicture(idea.kind.replace(/[\s[\]]+/g, ' ').slice(0, 110) + look);
     return {};
   },
@@ -162,14 +158,14 @@ const routes = {
   async 'POST /api/film/lines'({ req }) {
     const input = await bodyJson(req), given = material(input);
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
-    spend('films', Number(process.env.DAILY_FILM_LIMIT || 100));
+    spend(req, 'films');
     return { lines: await writeLines(given, ideaOf(input.idea), input.language) };
   },
 
   /** The scenes of a film. Given earlier scenes, a picture of them and their faults, it corrects them. */
   async 'POST /api/film/scenes'({ req }) {
     const input = await bodyJson(req), given = material(input), lines = linesOf(input.lines), poster = posterOf(input.poster), hasPhoto = Boolean(input.hasPhoto);
-    spend('pictures', pictureLimit());
+    spend(req, 'pictures');
     let scenes;
     if (input.scenes) {
       let old;
@@ -185,7 +181,7 @@ const routes = {
     const input = await bodyJson(req), lines = linesOf(input.lines);
     if (!Object.hasOwn(LANGUAGES, input.language)) throw new HttpError(400, 'Please pick a language.');
     if (!Object.hasOwn(NARRATORS, input.voice)) throw new HttpError(400, 'Please pick a voice.');
-    spend('films', Number(process.env.DAILY_FILM_LIMIT || 100));
+    spend(req, 'films');
     return { audio: await speak(lines.map(({ say }) => (/[.?!।…]$/.test(say) ? say : `${say}.`)).join('\n\n'), input.language, NARRATORS[input.voice].voice) };
   },
 
@@ -194,7 +190,7 @@ const routes = {
     const given = material(input);
     if (!Object.hasOwn(POST_LANGUAGES, input.postLanguage)) throw new HttpError(400, 'Please pick a language for the posts.');
     const picture = text(input.picture, 600);
-    spend('calls', callLimit());
+    spend(req, 'calls');
     return writePosts({ ...given, picture, story: [given.story, given.answer, given.shown && `(My screenshot shows: ${given.shown})`].filter(Boolean).join('\n'), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
   },
 
@@ -204,7 +200,7 @@ const routes = {
     if (!repo) throw new HttpError(400, 'That does not look like a GitHub repo. Try github.com/you/project.');
     const from = new Date(since);
     if (typeof since !== 'string' || Number.isNaN(from.getTime())) throw new HttpError(400, 'Please pick which days to read.');
-    spend('calls', callLimit());
+    spend(req, 'calls');
     const { problem, commits } = await commitsSince(repo, from.toISOString());
     if (problem === 404) throw new HttpError(404, 'I could not find that repo. It has to be public.');
     if (problem === 403 || problem === 429) throw new HttpError(429, 'GitHub is asking us to slow down. Try again in a while, or just tell the story.');
@@ -236,6 +232,7 @@ async function serveFile(pathname, res) {
 export const server = http.createServer(async (req, res) => {
   try {
     const { pathname } = new URL(req.url, 'http://local');
+    if (req.method === 'POST' && req.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'Please open Laawab itself.');
     for (const { method, regex, handler } of compiled) {
       const match = method === req.method && regex.exec(pathname);
       if (!match) continue;
@@ -257,5 +254,7 @@ if (process.argv[1] === import.meta.filename) {
   await store.load();
   if (!process.env.SARVAM_API_KEY) console.warn('SARVAM_API_KEY is not set, so the page opens but cannot make posts.');
   const port = Number(process.env.PORT || 3000);
+  process.on('SIGTERM', () => server.close(() => process.exit())); // the host asks for this before every new version
+  if (process.env.VISITOR_HEADER) server.once('request', (req) => { if (!req.headers[process.env.VISITOR_HEADER.toLowerCase()]) console.warn(`No ${process.env.VISITOR_HEADER} on the first request. If that goes on, every visitor shares one limit.`); });
   server.listen(port, () => console.log(`Laawab is on http://localhost:${port}`));
 }

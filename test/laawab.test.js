@@ -149,6 +149,12 @@ test('stops at the daily limit and never serves files outside public', async () 
   process.env.DAILY_CALL_LIMIT = '0';
   assert.equal((await post('/api/question', story)).status, 429);
   delete process.env.DAILY_CALL_LIMIT;
+  Object.assign(process.env, { VISITOR_CALL_LIMIT: '1', VISITOR_HEADER: 'cf-connecting-ip' });
+  const from = async (address) => post('/api/question', story, { 'Content-Type': 'application/json', 'CF-Connecting-IP': address });
+  assert.deepEqual([(await from('203.0.113.7')).status, (await from('203.0.113.7')).status, (await from('203.0.113.8')).status], [200, 429, 200]); // one visitor's limit is not another's
+  assert.deepEqual([(await from('2001:db8:1:2::5')).status, (await from('2001:db8:1:2::6')).status], [200, 429]); // one home, many addresses
+  delete process.env.VISITOR_CALL_LIMIT; delete process.env.VISITOR_HEADER;
+  assert.equal((await post('/api/question', story, { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).status, 403);
   assert.equal((await fetch(`${base}/..%2fpackage.json`)).status, 404);
   assert.match(await (await fetch(`${base}/`)).text(), /Make it laawab/);
   for (const gone of ['/show', '/hall', '/api/hall']) assert.equal((await fetch(base + gone)).status, 404);

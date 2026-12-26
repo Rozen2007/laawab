@@ -11,7 +11,8 @@ async function call(path, init, timeoutMs = 30_000) {
     await new Promise((r) => { setTimeout(r, wait + Math.random() * 1000); });
     res = await send();
   }
-  if (!res.ok) throw new Error(`Sarvam ${path} answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (res.status === 402) throw Object.assign(new Error('Laawab has run out of credits for its models. Please try again later.'), { status: 503 });
+  if (!res.ok) throw new Error(`Sarvam ${path} answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }
 
@@ -50,6 +51,7 @@ export async function write(models, system, user, read, { maxTokens = 9000, time
       }, timeoutMs);
       return read(answer ?? '');
     } catch (err) {
+      if (err.status) throw err; // no other model will do better without credits
       console.error(`${model}: ${err.message}`);
       problem = err;
     }

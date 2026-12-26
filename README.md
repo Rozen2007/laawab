@@ -51,7 +51,7 @@ flowchart LR
         FRAME["Draws the post, fits every word to its box,<br/>measures what is hard to read<br/>paint.js"]
     end
     subgraph server["Node 22 server, no packages"]
-        API["API, input checks, daily limits<br/>server.js"]
+        API["API, input checks, limits<br/>server.js, limits.js"]
         WRITER["Captions, checked against your story<br/>writer.js"]
         SARV["Sarvam calls<br/>sarvam.js"]
         GH["Commit reader<br/>github.js"]
@@ -143,9 +143,15 @@ npm test               # uses a stand-in for Sarvam, no key needed
 
 Without a key the page opens, but it can't make posts.
 
+## Putting it online
+
+`render.yaml` sets it up on Render's free plan: [deploy it](https://render.com/deploy?repo=https://github.com/Rozen2007/laawab), and paste your Sarvam key when their page asks. The key stays on the server and is never sent to a browser. A free copy sleeps after 15 quiet minutes and takes about a minute to wake, and it then forgets its list of used posts and its counts.
+
+The server stops at a number of posts, films and checks a day, for each visitor and for everyone together. One full visit, with three posts, captions and a film, cost about 6 rupees of Sarvam credits when measured on 26 December 2026. The limits are in `.env.example`.
+
 ## Privacy
 
-Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Posts and screenshots are not kept. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
+Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab itself keeps none of it. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
 
 ## What has been checked
 
