@@ -21,7 +21,7 @@ With Laawab you say what happened today, the way you would tell a friend, in you
 - **No templates.** Post writers give everybody the same card with other words. Here the idea comes from what happened to you, and the layout from the idea. A list of what others have posted keeps the next one from looking alike.
 - **It doesn't make things up for you.** Every caption is read by two checkers against what you said. Sarvam Prism gives each sentence a probability, and what you never said is taken out or shown to you.
 - **The words are the film.** There is no stock footage and no drawn pictures. The words are counted, struck out and shoved off the page in time with the voice, and the last frame is your post.
-- **It remembers, but not on a server.** Your series stays in your own browser.
+- **It remembers, but not on a server.** Your series stays in your own browser. It asks what happened since, and turns your last posts into a "Previously on..." film.
 - **It costs about half of what it did.** Three posts went from ₹3.4 in credits to between ₹1.2 and ₹1.9. [How](#what-it-costs).
 
 The name is *bawaal*, which means chaos, read backwards. Built for the Sarvam Year-End Hackathon, for the Post More Online track.
@@ -87,7 +87,7 @@ flowchart TD
 flowchart LR
     subgraph browser["Your browser"]
         UI["Post page: story, ideas, changes, captions<br/>make.js, story.js"]
-        SERIES["Your last posts, kept on your device<br/>series.js"]
+        SERIES["Your last posts, kept on your device,<br/>and their recap<br/>series.js, recap.js"]
         COVER["Covers names and faces in a screenshot<br/>photo.js, cover.js"]
         FILM["Plays the film in time with the voice,<br/>and saves it as a video<br/>film.js, camera.js"]
         MIC["Microphone to WAV<br/>recorder.js"]
@@ -189,6 +189,16 @@ Dubbing is the dearest step, at 40 rupees for a minute of film. So only a voice 
 
 Before it writes anything, a model listens to how you told the story, and to a few of your old posts if you add them: which languages you mix, how long your sentences are, what you do when something goes wrong. You see the result as a few sentences ("You state things precisely, then undercut them"), and you can change them. Everything written in your name follows them: the words on the post, the film, the slides and the captions. The fact check never sees them, so nothing in them can pass for a fact.
 
+## "Previously on..."
+
+Once a project has two posts or more, "Make a recap film" plays up to five of them as one short film: a title, a card for each day, and your real posts building themselves up, ending on the newest. One voice tells the story so far.
+
+1. Your browser puts the scenes together from the posts it kept (`public/recap.js`). The title and the day cards borrow the typeface and colours of the post beside them, so every series looks like itself. No model lays anything out.
+2. GLM 5.3 writes one spoken line for each post, and a second model takes out what you never said (`recap.js`).
+3. Bulbul, or your own voice, speaks it in one take. You can change the lines, dub it and save it like any other film.
+
+It costs about ₹0.8, because only the voice-over is new.
+
 ## The carousel
 
 If your story has steps, "Make the carousel" adds three to five slides after your post, from the beginning to where things stand now. If it is a single moment, it says so and leaves it at one post.
@@ -212,6 +222,7 @@ The server stops at a number of posts, films and checks a day, for each visitor 
 | Three posts | ₹3.4 | ₹1.2 to 1.9 |
 | A film with a voice | ₹1.8 | about ₹1 |
 | A carousel | ₹1.6 | ₹0.4 to 0.7 |
+| A recap of three posts | | about ₹0.8 |
 | Captions for X and LinkedIn | ₹0.03 | ₹0.03 |
 | A caption in another language | | about ₹0.3 |
 | Dubbing a film | | ₹7 to 9 |
@@ -226,7 +237,7 @@ How the cost came down:
 
 ## Privacy
 
-Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab's server keeps none of it. Your last posts and the stories behind them stay in your own browser, and go along when you make the next one. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. If you dub a film, its voice goes to Content Studio as a job, and Sarvam keeps the result there for a while. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
+Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab's server keeps none of it. Your last posts and the stories behind them stay in your own browser, and go along when you make the next one or a recap. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. If you dub a film, its voice goes to Content Studio as a job, and Sarvam keeps the result there for a while. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
 
 ## What has been checked
 

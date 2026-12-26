@@ -5,7 +5,7 @@ import { loadFonts, render } from './paint.js';
 import { press, say } from './story.js';
 
 const $ = (id) => document.getElementById(id);
-let run = null, film = null, dub; // dub: the language it is heard in, if not the one it was made in
+let run = null, dub; // dub: the language it is heard in, if not the one it was made in
 async function picture({ poster, fonts }, alt) {
   await loadFonts(fonts);
   return Object.assign(new Image(), { src: render({ poster }).canvas.toDataURL('image/jpeg', 0.9), alt });
@@ -24,7 +24,7 @@ async function show() {
     const caption = (lang) => { $('exampleCaption').textContent = lang === 'en-IN' ? got.x : got.other[lang]; $('exampleCaption').lang = lang; };
     $('exampleLanguage').onchange = () => caption($('exampleLanguage').value);
     caption('en-IN');
-    hearing($('exampleHeard'), { 'en-IN': 'English', 'ta-IN': 'Dubbed into Tamil' }, 'en-IN', (language) => { film?.stop(); film = null; dub = language; });
+    hearing($('exampleHeard'), { 'en-IN': 'English', 'ta-IN': 'Dubbed into Tamil' }, 'en-IN', (language) => { films.exampleFilm?.stop(); delete films.exampleFilm; dub = language; });
     run = got;
   }
   $('example').hidden = false; say('exampleStatus', 'It is below. Scroll down.');
@@ -32,13 +32,21 @@ async function show() {
 }
 press('showExample', 'exampleStatus', show);
 
-$('playExample').onclick = async () => {
-  if (film?.halt) return film.stop();
-  try {
-    if (!film) { const f = new Film($('exampleFilm')); await f.load({ ...run.film, dub: run.dubs[dub] }); film = f; }
-    $('playExample').textContent = 'Stop';
-    await film.play();
-  } catch (err) { film = null; say('exampleFilmStatus', `The film did not play. ${err.message}`, true); } finally { $('playExample').textContent = 'Play with sound'; }
-};
+const films = {}; // the players, once they have been started
+/** A button that plays one of the films, and stops the other. */
+function plays(button, canvas, status, given) {
+  $(button).onclick = async () => {
+    const running = films[canvas]?.halt;
+    Object.values(films).forEach((f) => f.stop());
+    if (running) return;
+    try {
+      if (!films[canvas]) { const f = new Film($(canvas)); await f.load(given()); films[canvas] = f; }
+      $(button).textContent = 'Stop';
+      await films[canvas].play();
+    } catch (err) { delete films[canvas]; say(status, `The film did not play. ${err.message}`, true); } finally { $(button).textContent = 'Play with sound'; }
+  };
+}
+plays('playExample', 'exampleFilm', 'exampleFilmStatus', () => ({ ...run.film, dub: run.dubs[dub] }));
+plays('playRecap', 'exampleRecap', 'exampleRecapStatus', () => run.recap);
 /** Puts the story of the example in the box, so that somebody without one can see it made afresh. */
-export const useExample = (then) => { $('useExample').onclick = () => { film?.stop(); then(run); }; };
+export const useExample = (then) => { $('useExample').onclick = () => { Object.values(films).forEach((f) => f.stop()); then(run); }; };
