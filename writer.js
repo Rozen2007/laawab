@@ -1,5 +1,5 @@
 // Writes the captions that go with a post, and checks them against what the builder said.
-import { seriesOf } from './brief.js';
+import { promiseOf, seriesOf } from './brief.js';
 import { LANGUAGES, mixed } from './languages.js';
 import { decide, translate, write } from './sarvam.js';
 
@@ -12,7 +12,7 @@ export const clean = (s, max) => {
 };
 
 /** What the builder gave us, as data. Commit times are already in the builder's own time zone. */
-const facts = ({ name, story, commits, earlier }) => JSON.stringify({ project: name || '(no name given)', told_us: story, commits, ...seriesOf(earlier) });
+const facts = ({ name, story, commits, earlier, promise }) => JSON.stringify({ project: name || '(no name given)', told_us: story, commits, ...seriesOf(earlier), ...promiseOf(promise) });
 
 /** What a caption can be written in, for the writer. */
 export const POST_LANGUAGES = { same: 'the language, the mix of languages and the alphabet that told_us is written in', hinglish: 'Hinglish in English letters, the way friends text', ...Object.fromEntries(Object.keys(LANGUAGES).map((id) => [id, mixed(id)])) };
@@ -68,7 +68,7 @@ the post for LinkedIn, in short paragraphs with a blank line between them. As lo
 }
 
 /** Two readers check every draft: a model that says why, and Prism, which says how sure it is. Null if neither could. */
-async function doubts(material, posts) {
+export async function doubts(material, posts) {
   const [said, scored] = await Promise.all([untrue(material, posts), unsaid({ ...material, my_old_posts: undefined }, sentences(posts))].map((check) => check.catch((err) => { console.error(`caption check: ${err.message}`); return null; })));
   if (!said && !scored) return null;
   const found = said ?? [];
@@ -76,7 +76,7 @@ async function doubts(material, posts) {
 }
 const plainWords = (s) => new Set(s.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
 /** Whether a doubt, which quotes a few words and gives a reason, is already about this sentence. */
-const alike = (doubt, sentence) => { const quoted = [...plainWords(doubt.split(':')[0])], all = plainWords(sentence); return quoted.filter((w) => all.has(w)).length >= quoted.length * 0.7; };
+export const alike = (doubt, sentence) => { const quoted = [...plainWords(doubt.split(':')[0])], all = plainWords(sentence); return quoted.filter((w) => all.has(w)).length >= quoted.length * 0.7; };
 
 /** The sentences of both posts, without our tags. */
 export const sentences = ({ x, linkedin }) => [...new Set(`${x}\n${linkedin}`.replace(/(^|\s)[#@][\p{L}\p{N}_]+/gu, '$1').split(/(?<=[.!?।…])\s+|\n+/).map((s) => s.trim()).filter((s) => /\p{L}.*\s/u.test(s)))].slice(0, 30);
