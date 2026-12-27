@@ -23,7 +23,7 @@ The videos open and play in your browser.
 2. Now make your own. Say or type one thing that happened today, press **Next**, and answer the one question.
 3. Pick a post and tell it what to change, such as "make it blue".
 4. Press **Make the film** and listen.
-5. Come back tomorrow in the same browser. It shows your last post and asks what happened since.
+5. Under **Promise the next episode**, say what you will do next. Then reload the page: it asks how it went.
 
 ## What it is for
 
@@ -33,10 +33,18 @@ With Laawab you say what happened today, the way you would tell a friend, in you
 
 ![Six posts Laawab made](docs/posts.jpg)
 
+## A resolution you can keep
+
+"Post more online" fails like every resolution does: the first post is easy, and nobody asks for the second. So a post in Laawab can end on a promise.
+
+1. **Say what you will do next.** It becomes the last line of your captions and a second picture, "Next episode", in the type and colours of your post. A calendar file reminds you tomorrow.
+2. **Come back and answer.** "You promised: move the alarm into my earphones. How did it go?" I did it, not yet, or it went wrong. Each answer is the start of your next post.
+3. **See your week.** Pick a resolution, from one post a week to one a day. Laawab shows how many you have made and how many promises you kept.
+
 ## What is different
 
 - **No templates.** Post writers give everybody the same card with other words. Here the idea comes from what happened to you, and the layout from the idea. A list of what others have posted keeps the next one from looking alike.
-- **It doesn't make things up for you.** Every caption is read by two checkers against what you said. Sarvam Prism gives each sentence a probability, and what you never said is taken out or shown to you.
+- **It doesn't make things up for you.** Every caption is read by two checkers against what you said. Sarvam Prism gives each sentence a probability, and what you never said is taken out or shown to you. In [our test](docs/how-it-works.md#does-it-catch-what-you-never-said) it found **115 of 120 false sentences**.
 - **The words are the film.** There is no stock footage and no drawn pictures. The words are counted, struck out and shoved off the page in time with the voice, and the last frame is your post.
 - **It remembers, but not on a server.** Your series stays in your own browser. It asks what happened since, and turns your last posts into a "Previously on..." film.
 - **It costs less than a third of what it did.** Three posts went from ₹3.4 in credits to between ₹0.6 and ₹1. [How](docs/how-it-works.md#what-it-costs).
@@ -53,6 +61,7 @@ The name is *bawaal*, which means chaos, read backwards. Built for the Sarvam Ye
 | **A carousel** | Three to five slides, if your story has steps. Saved as a PDF for LinkedIn or as pictures for X. |
 | **Captions** | For X and LinkedIn, in the way you talk, checked against what you said. |
 | **Two languages** | One line in Hindi, Tamil, Bengali or seven more, and one in English. |
+| **A promise** | The end of your post says what comes next, and Laawab asks you about it when you come back. |
 | **A recap** | "Previously on...": your last posts as one short film. |
 
 ![The same story as three posts: Hindi against English, Bengali against English, Tamil against English](docs/languages.jpg)

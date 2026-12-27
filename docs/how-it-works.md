@@ -7,11 +7,13 @@ The details behind the [README](../README.md): how each part is made, what it co
 - [The film](#the-film)
 - [The way you talk](#the-way-you-talk)
 - [Two languages on one post](#two-languages-on-one-post)
+- [The promise](#the-promise)
 - ["Previously on..."](#previously-on)
 - [The carousel](#the-carousel)
 - [Putting it online](#putting-it-online)
 - [What it costs](#what-it-costs)
 - [Privacy](#privacy)
+- [Does it catch what you never said?](#does-it-catch-what-you-never-said)
 - [What has been checked](#what-has-been-checked)
 
 ## How it is built
@@ -130,6 +132,16 @@ Pick one of ten Indian languages for the words on your post and it comes mixed w
 
 Every script has its own set of typefaces, and a word is never set in a face without its letters. `languages.js` has the list. These three came from the app as they are. No native reader has checked them yet.
 
+## The promise
+
+A post can end on what you will do next (`promise.js`).
+
+1. GLM 5.3 Flash writes one last line for the captions and two to five words for the picture. It may promise only what you promised. Code sends it back if it names a day you did not, and Prism checks both. If something in them is new, your own words are used as they are.
+2. The picture borrows the typeface of your post and turns its colours inside out. No model lays it out, and drawing it again after you change your post costs nothing. It is also the last slide of your carousel.
+3. The promise stays in your browser with the post. When you come back, Laawab asks what came of it, and tells the models, so that the next post can answer it.
+
+Your week and your kept promises are counted from the posts your browser remembers. Laawab can't see whether you published them.
+
 ## "Previously on..."
 
 Once a project has two posts or more, "Make a recap film" plays up to five of them as one short film: a title, a card for each day, and your real posts building themselves up, ending on the newest. One voice tells the story so far.
@@ -180,6 +192,20 @@ How the cost came down:
 ## Privacy
 
 Your story, recordings, commits, screenshots and sample posts go to Sarvam's models. Laawab's server keeps none of it. Your last posts and the stories behind them stay in your own browser, and go along when you make the next one or a recap. Sarvam may keep a copy in the account the key belongs to: [their docs](https://docs.sarvam.ai/api/platform/data-retention) say API data stays until the workspace owner sets a period, and that zero days is possible for the models, so set that before you put a copy online. When you pick a post, a single line about what kind it was goes on a list, so the next person gets something else. For the limits, the server counts by internet address, scrambled, in memory only, until midnight in India. The model is told to leave out names and anything personal. Google Fonts is told which letters a post uses, sorted, and not the words. If you dub a film, its voice goes to Content Studio as a job, and Sarvam keeps the result there for a while. A screenshot goes to Sarvam's models once as it is, to find the names in it. After that only the covered copy is used. Messages are not covered, so crop out private ones before you add it, and ask before you show what somebody else wrote.
+
+## Does it catch what you never said?
+
+We put false sentences into captions and counted how many the caption check found. There are ten short stories, in English and Hinglish, and three captions for each. Every caption has four true sentences and two false ones. The check ran on all of them twice, on 27 December 2026:
+
+| | First run | Second run | Together |
+|---|---|---|---|
+| Made up, such as "Forty passengers clapped" | 38 of 40 | 40 of 40 | 78 of 80 |
+| Bent, such as "It woke half the bus" for the whole bus | 19 of 20 | 18 of 20 | 37 of 40 |
+| True, but flagged by mistake | 11 of 120 | 11 of 120 | 22 of 240 |
+
+So it finds most of them and not all, and about one true sentence in eleven is flagged for nothing. It missed "I felt proud anyway" and "Today it called my chair ripe" (it was a table) in one run each. We wrote the stories and the false sentences ourselves, so your own could be harder. Read your caption before you post it.
+
+The sentences are in [`checks/planted.json`](../checks/planted.json). Run it yourself for about ₹0.35: `node --env-file=.env checks/planted.mjs`
 
 ## What has been checked
 
