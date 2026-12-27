@@ -5,7 +5,7 @@ export const MOST = 5; // posts in one recap
 const size = (l) => (l.type === 'word' ? l.h * Math.min(l.w, 1080) : l.size * l.size * 3);
 
 /** A post's main face, its paper, and the colour that reads best against it. */
-function styleOf({ paper, layers }) {
+export function styleOf({ paper, layers }) {
   const main = layers.filter((l) => l.cut).sort((a, b) => size(b) - size(a))[0];
   const colours = [main.color, ...layers.map((l) => l.color), '#111111', '#ffffff'];
   return { cut: main.cut, paper, ink: colours.find((c) => apart(c, paper) > 3) ?? colours.at(-1) };

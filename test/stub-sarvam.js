@@ -25,6 +25,7 @@ const DECK = JSON.stringify({ slides: [
   { paper: '#111111', layers: [{ type: 'word', text: 'One bracket was missing' }, { type: 'box', w: 400, h: 90 }] },
 ] });
 const answers = [
+  ['now promises what they will do next', 'LINE: Next I move the alarm into my earphones.\n**BIG:** Will it wake me?'],
   ['Describe how they talk', 'You talk in short lines.\nWords you use: finally'],
   ['You write carousels', SLIDES],
   ['You are the editor of a carousel', SLIDES],

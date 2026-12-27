@@ -17,6 +17,8 @@ const { cleanScene, lastScene, readLines, readScenes, voiceFor } = await import(
 const { lostWords, readSlides } = await import('../carousel.js');
 const { cleanPoster, readPoster } = await import('../poster.js');
 const { pieces, sentences, withSubject } = await import('../writer.js');
+const { endWith, reminder, week } = await import('../public/promise.js');
+const { readPromise, rowsOf } = await import('../promise.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
@@ -320,4 +322,41 @@ test('a caption says who did it before it is translated', () => {
 test('ideas survive when the model forgets to say what kind they are', () => {
   const [idea] = readIdeas('LINE: The dog owes 340 rupees\nSMALL: A stranger added his dog.\nFORM: A flat member card for "Bruno", cropped, with Rupees 340 set large.\nLOOK: #FF0000 paper\nMOOD: object\nMOMENT: A stranger came');
   assert.match(idea.kind, /^object: A flat member card/); assert.doesNotMatch(idea.kind, /Bruno|340|Rupees/);
+});
+
+test('ends a post on a promise, and draws it in the type and colours of the post', async () => {
+  const last = { paper: '#ffcb05', layers: [{ type: 'word', text: 'One bracket', x: 56, y: 56, w: 968, h: 500, font: 'Anton', color: '#111111' }] };
+  const out = await (await post('/api/promise', { ...story, promised: 'Move the alarm into my earphones', poster: last })).json();
+  assert.equal(out.line, 'Next I move the alarm into my earphones.'); assert.equal(out.big, 'Will it wake me?');
+  assert.equal(out.poster.paper, '#111111');
+  const words = out.poster.layers.filter((l) => l.type === 'word');
+  assert.equal(words.map((l) => l.text).join(' '), 'Will it wake me?'); assert.ok(words.every((l) => l.cut.font === 'Anton' && l.color === '#ffcb05'));
+  assert.ok(out.poster.layers.some((l) => l.text === 'Move the alarm into my earphones'));
+  const from = seen.length;
+  assert.equal((await (await post('/api/promise', { promised: 'Move the alarm', big: 'And then?', poster: last })).json()).big, 'And then?');
+  assert.ok(!seen.slice(from).some((s) => s.path.includes('chat')), 'drawing it again asks no model');
+  assert.equal((await post('/api/promise', { ...story, promised: '', poster: last })).status, 400);
+  assert.throws(() => readPromise('LINE: Stay tuned #soon\nBIG: What?', 'Move it'));
+  assert.throws(() => readPromise('LINE: Tomorrow I move it\nBIG: Will it ring?', 'Move it')); assert.equal(readPromise('LINE: Tomorrow I move it\nBIG: Will it ring?', 'Move it tomorrow').line, 'Tomorrow I move it.');
+  assert.deepEqual(rowsOf('Will it wake me?'), ['Will it', 'wake me?']);
+});
+
+test('the next post hears what came of the promise', async () => {
+  const asked = async (promise) => { const from = seen.length; const res = await post('/api/question', { story: 'It rang early.', promise }); return [res.status, seen.slice(from).find((s) => s.body?.messages)?.body.messages[1].content]; };
+  const [status, told] = await asked({ text: 'Move the alarm into my earphones', outcome: 'wrong' });
+  assert.equal(status, 200); assert.match(JSON.stringify(told), /last_promise.*earphones.*went wrong/);
+  assert.equal((await asked({ text: 'Move it', outcome: 'made up' }))[0], 400);
+});
+
+test('puts the promise before the tags, takes an old one out, and into a calendar', async () => {
+  const x = 'It broke.\n\n@SarvamAI #Hack', once = endWith(x, 'Next I fix it.', '');
+  assert.equal(once, 'It broke.\n\nNext I fix it.\n\n@SarvamAI #Hack');
+  assert.equal(endWith(once, 'Next I sleep.', 'Next I fix it.'), 'It broke.\n\nNext I sleep.\n\n@SarvamAI #Hack'); assert.equal(endWith(once, '', 'Next I fix it.'), x);
+  const file = await reminder(`Move it, ${'x'.repeat(90)}`, 'https://laawab.example/', new Date('2026-12-27T10:00:00Z')).text();
+  assert.match(file, /DTSTART:20261228T100000Z\r\n/); assert.match(file, /You promised: Move it\\, x/); assert.ok(file.split('\r\n').every((l) => l.length <= 75));
+});
+
+test('counts the posts of this week from Monday', () => {
+  const at = (d) => new Date(2026, 11, d, 12).getTime(); // the 21st is a Monday
+  assert.deepEqual(week([{ at: at(20) }, { at: at(21) }, { at: at(27) }, { at: at(27) }, { at: at(28) }], at(27)), [1, 0, 0, 0, 0, 0, 2]);
 });

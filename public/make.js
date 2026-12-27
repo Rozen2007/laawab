@@ -5,7 +5,8 @@ import { canvas, jpeg, loadFonts, render, resize } from './paint.js';
 import { pdf } from './pdf.js';
 import { photo, photoIn, withPhoto } from './photo.js';
 import { recapOf } from './recap.js';
-import { earlier, episodes, forget, keep, when } from './series.js';
+import { endWith, reminder, week } from './promise.js';
+import { earlier, episodes, forget, goal, keep, setGoal, settle, when } from './series.js';
 import { useExample } from './example.js';
 import { api, commitsPicked, listenTo, press, readCommits, record, save, say } from './story.js';
 
@@ -16,7 +17,8 @@ let before = []; // earlier versions of the chosen post
 let round = 0; // goes up when new ideas are asked for, so late designs of old ones are dropped
 
 let going = null; // the project whose series goes on, if one does
-const material = () => ({ name: $('name').value, mix: $('mix').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', tone: $('tone').value, commits: commitsPicked(), ...(going && { earlier: earlier(going) }) });
+let owed = null; // its last post, if that ended on a promise
+const material = () => ({ name: $('name').value, mix: $('mix').value, story: $('story').value, answer: $('answer').value, shown: photo?.shown ?? '', tone: $('tone').value, commits: commitsPicked(), ...(going && { earlier: earlier(going), ...(owed?.outcome && { promise: { text: owed.promise, outcome: owed.outcome } }) }) });
 const open = (id) => { $(id).hidden = false; $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 
 async function look(made) {
@@ -70,7 +72,7 @@ async function pick(idea, made, card) {
   document.querySelectorAll('.idea').forEach((c) => c.setAttribute('aria-pressed', c === card));
   chosen = { idea, ...made, id: `${born}-${round}` }; before = [];
   $('filmBox').hidden = $('deckBox').hidden = true; film?.stop(); reel = null; slides = null;
-  place('voiceHere', 'filmHere'); put(); offerRecap(project()); $('recap').hidden = $('openRecap').hidden; open('result');
+  place('voiceHere', 'filmHere'); $('goalHere').append($('goal')); $('promised').value = owed?.outcome === 'open' ? owed.promise : ''; put(); offerRecap(project()); $('recap').hidden = $('openRecap').hidden; open('result');
   api('chosen', { idea, poster: made.poster }).catch(() => {}); // only makes the next person's ideas more different
   await draft().catch((err) => say('draftStatus', err.message, true));
 }
@@ -79,7 +81,8 @@ const project = () => $('name').value.trim() || going || 'My project';
 /** Shows the post, and keeps it as the newest episode of its series. */
 function put() {
   $('picture').src = chosen.canvas.toDataURL('image/png'); $('picture').alt = `${chosen.idea.line}. ${chosen.idea.small}`; $('undo').hidden = !before.length;
-  keep({ id: chosen.id, name: project(), story: [$('story').value, $('answer').value].filter(Boolean).join(' '), line: chosen.idea.line, small: chosen.idea.small, poster: chosen.poster, canvas: chosen.canvas });
+  keep({ id: chosen.id, name: project(), story: [$('story').value, $('answer').value].filter(Boolean).join(' '), line: chosen.idea.line, small: chosen.idea.small, poster: chosen.poster, canvas: chosen.canvas, promise: chosen.next?.promise });
+  showGoal(); showNext();
 }
 
 /** How they talk, heard once for each story. Without it the posts still work, only plainer. */
@@ -138,9 +141,10 @@ press('change', 'changeStatus', async () => {
   const story = material(), next = await improve({ ...story, answer: `${story.answer} ${wish}`.trim() }, from.idea, from, wish);
   if (chosen !== from) return; // they picked another one meanwhile
   before.push(from); chosen = { idea: from.idea, ...next, id: from.id };
+  if (from.next) chosen.next = await dress(from.next, chosen.poster).catch(() => from.next);
   put(); slides = null; $('deckBox').hidden = true; $('wish').value = ''; say('changeStatus', next.claims.length ? `Done, but check this. ${next.claims[0]}` : 'Done. Is that better?', next.claims.length > 0);
 });
-$('undo').onclick = () => { chosen = before.pop(); put(); slides = null; $('deckBox').hidden = true; say('changeStatus', 'Back to the one before.'); };
+$('undo').onclick = () => { const { next } = chosen; chosen = before.pop(); chosen.next ??= next; put(); slides = null; $('deckBox').hidden = true; say('changeStatus', 'Back to the one before.'); };
 press('download', 'changeStatus', async () => {
   const file = await new Promise((done) => { chosen.canvas.toBlob(done, 'image/png'); });
   save(file, 'laawab.png'); say('changeStatus', 'Saved.');
@@ -273,10 +277,42 @@ press('dub', 'dubStatus', async () => {
   throw new Error('That is taking too long. Please try again later.');
 });
 
+// What happens next: a promise that ends the captions, the carousel and a second picture, and that they are asked about when they come back.
+/** The picture for a promise, in the type and colours of a post. The words are written once, so drawing it again costs nothing. */
+async function dress({ promise, line, big }, poster) {
+  const made = await api('promise', { ...(big ? { big } : material()), promised: promise, poster });
+  await loadFonts(made.fonts);
+  return { promise, line: line ?? made.line, big: made.big, canvas: render(made).canvas };
+}
+function showNext() {
+  const { next } = chosen; $('promiseBox').hidden = !next;
+  if (next) { $('nextCard').src = next.canvas.toDataURL('image/png'); $('nextCard').alt = `Next episode: ${next.big} ${next.promise}`; }
+  if (slides) putDeck();
+}
+let ended = ''; // the line that now ends the captions
+function endCaptions() {
+  const line = chosen.next?.line ?? '', x = endWith($('x').value, line, ended), room = [...x].length <= 280;
+  $('linkedin').value = endWith($('linkedin').value, line, ended); $('x').value = room ? x : endWith($('x').value, '', ended); $('x').oninput(); ended = line;
+  return room;
+}
+press('promise', 'promiseStatus', async () => {
+  const promise = $('promised').value.trim(), from = chosen;
+  if (promise.length < 6) throw new Error('Say or type what you will do next.');
+  say('promiseStatus', 'Finding the last line');
+  const next = await dress({ promise }, from.poster);
+  if (chosen !== from) return; // they picked or changed the post meanwhile
+  chosen.next = next; put();
+  say('promiseStatus', `${endCaptions() ? 'Done. Your captions now end with' : 'Done. There was no room for it on X, but your LinkedIn caption now ends with'} “${next.line}” Come back in this browser and I’ll ask how it went.`);
+});
+press('saveNext', 'remindStatus', async () => { save(await new Promise((done) => { chosen.next.canvas.toBlob(done, 'image/png'); }), 'laawab-next.png'); say('remindStatus', 'Saved. Add it after your post.'); });
+press('remind', 'remindStatus', async () => { save(reminder(chosen.next.promise, location.origin + location.pathname), 'laawab-tomorrow.ics'); say('remindStatus', 'Open the file to add it to your calendar, for this time tomorrow.'); });
+
 // The carousel: the post they picked, and what happened next.
+/** Every page of it, with the promise as the last one. */
+const pages = () => [...slides.canvases, ...(chosen.next ? [chosen.next.canvas] : [])];
 let slides = null, deckBefore = []; // slides: { of, words, deck, fonts, canvases }
 function putDeck() {
-  $('deck').replaceChildren(...slides.canvases.map((c, i) => Object.assign(new Image(), { src: c.toDataURL('image/png'), alt: i ? `${slides.words[i - 1].big}. ${slides.words[i - 1].small}` : $('picture').alt })));
+  $('deck').replaceChildren(...pages().map((c, i) => Object.assign(new Image(), { src: c.toDataURL('image/png'), alt: i ? (slides.words[i - 1] ? `${slides.words[i - 1].big}. ${slides.words[i - 1].small}` : $('nextCard').alt) : $('picture').alt })));
   $('deckUndo').hidden = !deckBefore.length; say('deckSaved', '');
 }
 async function deal(wish) {
@@ -313,16 +349,17 @@ press('deckChange', 'deckStatus', async () => {
   await deal(wish); $('deckWish').value = '';
 });
 $('deckUndo').onclick = () => { slides = deckBefore.pop(); putDeck(); say('deckStatus', 'Back to the one before.'); };
-press('deckPdf', 'deckSaved', async () => { save(await pdf(slides.canvases), 'laawab.pdf'); say('deckSaved', 'Saved. On LinkedIn, start a post, choose “Add a document” and pick this file.'); });
+press('deckPdf', 'deckSaved', async () => { save(await pdf(pages()), 'laawab.pdf'); say('deckSaved', 'Saved. On LinkedIn, start a post, choose “Add a document” and pick this file.'); });
 press('deckPictures', 'deckSaved', async () => {
-  for (const [i, c] of slides.canvases.entries()) { save(await new Promise((done) => { c.toBlob(done, 'image/png'); }), `laawab-${i + 1}.png`); await new Promise((r) => { setTimeout(r, 400); }); }
-  say('deckSaved', slides.canvases.length > 4 ? 'Saved. X takes four pictures in one post, so put the others in a reply to it.' : 'Saved. Add them to your post on X in this order.');
+  for (const [i, c] of pages().entries()) { save(await new Promise((done) => { c.toBlob(done, 'image/png'); }), `laawab-${i + 1}.png`); await new Promise((r) => { setTimeout(r, 400); }); }
+  say('deckSaved', pages().length > 4 ? 'Saved. X takes four pictures in one post, so put the others in a reply to it.' : 'Saved. Add them to your post on X in this order.');
 });
 
 async function draft() {
   say('draftStatus', 'Writing your caption');
   const posts = await api('posts', { ...material(), picture: `${chosen.idea.line}. ${chosen.idea.small} ${chosen.idea.form}`.slice(0, 600), postLanguage: $('postLanguage').value, samples: $('samples').value });
   $('linkedin').value = posts.linkedin; $('x').value = posts.x; $('x').oninput(); $('translated').hidden = true; say('translateStatus', '');
+  endCaptions();
   say('draftStatus', posts.doubts.length ? `You may not have said this. ${posts.doubts.join(' ')}` : posts.checked ? 'Checked against your story. Read it once yourself before you post.' : 'I couldn’t check this against your story. Read every fact before you post.', posts.doubts.length > 0);
 }
 press('draft', 'draftStatus', draft);
@@ -345,12 +382,33 @@ $('x').oninput = () => {
 };
 for (const [button, from, status] of [['copyX', 'x', 'copyStatus'], ['copyLinkedin', 'linkedin', 'copyStatus'], ['copyOther', 'other', 'copy2Status']]) press(button, status, async () => { await navigator.clipboard.writeText($(from).value); say(status, 'Copied.'); });
 
+/** This week against their resolution, and how many promises they kept. Counted from the posts this browser remembers. */
+function showGoal() {
+  const all = episodes(), days = week(all), made = days.reduce((a, b) => a + b, 0), want = goal(), due = all.filter((e) => e.outcome), kept = due.filter((e) => e.outcome === 'kept').length;
+  $('goalPick').value = want;
+  $('week').replaceChildren(...days.map((n, i) => { const li = document.createElement('li'); li.textContent = 'MTWTFSS'[i]; li.classList.toggle('done', n > 0); li.ariaLabel = `${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][i]}: ${n} made`; return li; }));
+  say('goalStatus', `${made} of ${want} made this week. ${made >= want ? 'Resolution kept.' : `${want - made} to go.`}${due.length ? ` Promises kept: ${kept} of ${due.length}.` : ''}`);
+}
+$('goalPick').onchange = () => { setGoal(Number($('goalPick').value)); showGoal(); };
+const ASK = { kept: 'You did it. What happened?', open: 'What got in the way?', wrong: 'What went wrong?' };
+/** What came of their last promise. It is asked until there is a newer post. */
+function askOwed(outcome) {
+  if (outcome) { settle(owed.id, outcome); owed = { ...owed, outcome }; showGoal(); $('story').focus(); }
+  $('owed').hidden = !owed; if (!owed) return;
+  $('owedWhat').textContent = /[.!?।]$/.test(owed.promise) ? owed.promise : `${owed.promise}.`;
+  for (const b of document.querySelectorAll('[data-outcome]')) b.setAttribute('aria-pressed', b.dataset.outcome === owed.outcome);
+  $('ask').textContent = ASK[owed.outcome] ?? 'What happened since?';
+}
+for (const b of document.querySelectorAll('[data-outcome]')) b.onclick = () => askOwed(b.dataset.outcome);
+
 // Where the last post stopped. Somebody who comes back is asked what happened since.
 const born = Date.now();
 function shelf(name) {
   going = name;
   offerRecap(name); $('shelf').hidden = !name; $('why').hidden = Boolean(name);
   $('ask').textContent = name ? 'What happened since?' : 'What are you building, and what happened?';
+  const last = name && episodes().filter((e) => e.name === name).at(-1);
+  owed = last?.promise ? last : null; askOwed(); $('goalHome').append($('goal')); showGoal();
   if (!name) { $('name').value = ''; return; }
   $('name').value = name === 'My project' ? '' : name;
   $('episodes').replaceChildren(...episodes().filter((e) => e.name === name).slice(-4).map((e) => {
@@ -364,7 +422,7 @@ $('fresh').onclick = () => { shelf(null); $('story').focus(); };
 $('forget').onclick = () => { forget(); shelf(null); };
 useExample(({ story }) => { shelf(null); $('story').value = story; $('name').value = ''; $('story').scrollIntoView({ block: 'center' }); $('next').focus({ preventScroll: true }); });
 
-listenTo('mic', 'micStatus', 'story'); listenTo('mic2', 'mic2Status', 'answer'); listenTo('mic3', 'mic3Status', 'wish');
+listenTo('mic', 'micStatus', 'story'); listenTo('mic2', 'mic2Status', 'answer'); listenTo('mic3', 'mic3Status', 'wish'); listenTo('mic5', 'mic5Status', 'promised');
 readCommits();
 const hello = await api('hello').catch(() => null);
 $('offline').hidden = Boolean(hello?.live);

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { askOne, design, findIdeas, inventedNumbers, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
+import { OUTCOMES } from './brief.js';
 import { drawSlides, dropStrays, fixSlides, lostWords, writeSlides } from './carousel.js';
 import { dub, DUB_LANGUAGES, forDub, LONGEST } from './dub.js';
 import { cleanScene, drawScenes, fixScenes, lastScene, NARRATORS, voiceFor, writeLines } from './film.js';
@@ -13,6 +14,7 @@ import { looksLike, lookOf } from './looks.js';
 import { cost, dubbed, listen, speak, speakLike } from './sarvam.js';
 import { agreed, PASSAGES, prove, proven } from './own-voice.js';
 import { cleanPoster, lettering } from './poster.js';
+import { nextCard, writePromise } from './promise.js';
 import { MOST as RECAP, writeRecap } from './recap.js';
 import * as store from './store.js';
 import { isOurWav, mp3Seconds, seconds } from './sound.js';
@@ -69,8 +71,9 @@ function material(input) {
   const story = text(input.story, 3000);
   const commits = (Array.isArray(input.commits) ? input.commits : []).slice(0, 30).map((c) => ({ at: text(c?.at, 40), text: text(c?.text, 140) })).filter((c) => c.text);
   const before = (Array.isArray(input.earlier) ? input.earlier : []).slice(-4).map((e) => ({ when: text(e?.when, 30), told_us: text(e?.told_us, 700), post_said: text(e?.post_said, 120) })).filter((e) => e.told_us);
-  if (story.length < 30 && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What happened, and what came next?');
-  return { name: text(input.name, 40), ...(Object.hasOwn(LANGUAGES, input.mix) && { mix: input.mix }), answer: text(input.answer, 1000), ...(before.length && { earlier: before }), shown: text(input.shown, 900), tone: text(input.tone, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
+  const promise = text(input.promise?.text, 200), outcome = input.promise?.outcome, answers = promise && Object.hasOwn(OUTCOMES, outcome);
+  if (story.length < (answers ? 10 : 30) && commits.length < 2) throw new HttpError(400, 'Tell a little more first, or add your commits. What happened, and what came next?');
+  return { name: text(input.name, 40), ...(Object.hasOwn(LANGUAGES, input.mix) && { mix: input.mix }), answer: text(input.answer, 1000), ...(before.length && { earlier: before }), ...(answers && { promise: { text: promise, outcome } }), shown: text(input.shown, 900), tone: text(input.tone, 900), story, commits, ...(input.photo && { photo: jpeg(input.photo) }) };
 }
 
 function ideaOf(given) {
@@ -281,6 +284,16 @@ const routes = {
     const picture = text(input.picture, 600);
     spend(req, 'calls');
     return writePosts({ ...given, picture, story: [given.story, given.answer, given.shown && `(My screenshot shows: ${given.shown})`].filter(Boolean).join('\n'), postLanguage: input.postLanguage, samples: text(input.samples, 4000) });
+  },
+
+  /** How a post ends on what comes next: a line for the captions, and a second picture. Given `big`, it only draws the picture again, for a post that has changed. */
+  async 'POST /api/promise'({ req }) {
+    const input = await bodyJson(req), promised = text(input.promised, 200), poster = posterOf(input.poster), big = text(input.big, 60);
+    if (promised.length < 6) throw new HttpError(400, 'Say what you will do next, in a few words.');
+    let words = { big };
+    if (!big) { const given = material(input); spend(req, 'calls'); words = await writePromise(given, promised); }
+    const next = cleanPoster(nextCard(poster, words.big, promised)), { fonts } = await fontsFor(lettering(next));
+    return { ...words, poster: next, fonts };
   },
 
   /** One caption as it stands on the page, in another language. One at a time, because Mayura costs more than writing it did. */
