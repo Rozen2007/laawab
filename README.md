@@ -6,9 +6,16 @@ Your build is a series. Laawab writes the next episode.
 
 **[Try it live](https://laawab.onrender.com/)**. If nobody has used it for a while, the first page takes about a minute to wake up. Press "See a finished one" to look at a whole run without typing or waiting.
 
-[![Watch Laawab make a post, a film and the next episode, in one minute](docs/demo.jpg)](docs/demo.mp4)
+[![The app making a post, a film and the next episode, sped up. Click to watch it with sound](docs/demo.gif)](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@bcb9c9d693f2606f5919b25f5560a71934cc10aa/docs/demo.mp4)
 
-*One minute of the real app with a true story. Only the waiting is sped up, and the corner says how long it was. [Watch it](docs/demo.mp4).*
+**[▶ Watch the demo with sound](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@bcb9c9d693f2606f5919b25f5560a71934cc10aa/docs/demo.mp4)**, one minute of the real app with a true story. Only the waiting is sped up, and the corner says how long it was.
+
+| What Laawab does | What’s new in it |
+|---|---|
+| [![Product video, 30 seconds. Click to watch it with sound](docs/product.gif)](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@bcb9c9d693f2606f5919b25f5560a71934cc10aa/docs/product.mp4) | [![What’s new, 30 seconds: two languages on one post, a recap, dubbing. Click to watch it with sound](docs/whats-new.gif)](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@bcb9c9d693f2606f5919b25f5560a71934cc10aa/docs/whats-new.mp4) |
+| **[▶ Watch, 30 seconds](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@bcb9c9d693f2606f5919b25f5560a71934cc10aa/docs/product.mp4)** | **[▶ Watch, 30 seconds](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@bcb9c9d693f2606f5919b25f5560a71934cc10aa/docs/whats-new.mp4)** |
+
+The videos open and play in your browser.
 
 ## What it is for
 
