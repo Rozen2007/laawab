@@ -22,7 +22,7 @@ With Laawab you say what happened today, the way you would tell a friend, in you
 - **It doesn't make things up for you.** Every caption is read by two checkers against what you said. Sarvam Prism gives each sentence a probability, and what you never said is taken out or shown to you.
 - **The words are the film.** There is no stock footage and no drawn pictures. The words are counted, struck out and shoved off the page in time with the voice, and the last frame is your post.
 - **It remembers, but not on a server.** Your series stays in your own browser. It asks what happened since, and turns your last posts into a "Previously on..." film.
-- **It costs about half of what it did.** Three posts went from ₹3.4 in credits to between ₹1.2 and ₹1.9. [How](#what-it-costs).
+- **It costs less than a third of what it did.** Three posts went from ₹3.4 in credits to between ₹0.6 and ₹1. [How](#what-it-costs).
 
 The name is *bawaal*, which means chaos, read backwards. Built for the Sarvam Year-End Hackathon, for the Post More Online track.
 
@@ -47,8 +47,8 @@ Every model in Laawab runs on Sarvam AI. No other AI provider is used.
 |---|---|---|---|
 | **Saaras v4**, speech to text | You tell your story, answer the question and ask for changes by talking, in your own mix of languages | `sarvam.js`, `listen` | Yes |
 | **Bulbul v3**, text to speech | Speaks the films, in English, Hindi and nine more Indian languages | `sarvam.js`, `speak` | Yes |
-| **Token Factory**: GLM 5.3 | Has the best of the ideas, and writes the words of the film and the slides | `designer.js`, `film.js`, `carousel.js` | Yes |
-| **Token Factory**: GLM 5.3 Flash | Has more ideas, lays out the posts, scenes and slides, asks the question, reads your screenshot, finds the names in it, checks facts, looks at finished posts and corrects them, hears how you talk, writes and checks the captions | `designer.js`, `writer.js` | Yes |
+| **Token Factory**: GLM 5.3 | Steps in for ideas, films, slides and layouts when GLM 5.3 Flash fails twice | `designer.js`, `film.js`, `carousel.js` | Yes |
+| **Token Factory**: GLM 5.3 Flash | Has the ideas, writes the words of the films and slides, lays out the posts, scenes and slides, asks the question, reads your screenshot, finds the names in it, checks facts, looks at finished posts and corrects them, hears how you talk, writes and checks the captions | `designer.js`, `writer.js` | Yes |
 | **Token Factory**: DeepSeek V4.1 Flash, Gemma 4 | Step in when another model does not answer | `writer.js`, `designer.js` | Yes |
 | **Sarvam Prism**, Decisions API | Scores the ideas next to the editor, and flags sentences in a caption or a slide that you never said | `designer.js`, `weigh`, `writer.js`, `unsaid` | Yes |
 | **Mayura**, translation | Turns a caption into one of ten Indian languages mixed with English, or into English | `sarvam.js`, `translate`, `writer.js`, `translatePost` | Yes |
@@ -202,7 +202,7 @@ Every script has its own set of typefaces, and a word is never set in a face wit
 Once a project has two posts or more, "Make a recap film" plays up to five of them as one short film: a title, a card for each day, and your real posts building themselves up, ending on the newest. One voice tells the story so far.
 
 1. Your browser puts the scenes together from the posts it kept (`public/recap.js`). The title and the day cards borrow the typeface and colours of the post beside them, so every series looks like itself. No model lays anything out.
-2. GLM 5.3 writes one spoken line for each post, and a second model takes out what you never said (`recap.js`).
+2. GLM 5.3 Flash writes one spoken line for each post, and a second model takes out what you never said (`recap.js`).
 3. Bulbul, or your own voice, speaks it in one take. You can change the lines, dub it and save it like any other film.
 
 It costs about ₹0.8, because only the voice-over is new.
@@ -223,23 +223,24 @@ The server stops at a number of posts, films and checks a day, for each visitor 
 
 ## What it costs
 
-**Three designed posts cost ₹3.4 in Sarvam credits at first. Now they cost ₹1.2 to ₹1.9, about half.** Measured on 26 December 2026, without tax, on single runs with different stories, so take the numbers as rough:
+**Three designed posts cost ₹3.4 in Sarvam credits at first. Now they cost ₹0.6 to ₹1, less than a third.** Without tax, on a few runs, so take the numbers as rough:
 
-| | Before | Now |
-|---|---|---|
-| Three posts | ₹3.4 | ₹1.2 to 1.9 |
-| A film with a voice | ₹1.8 | about ₹1 |
-| A carousel | ₹1.6 | ₹0.4 to 0.7 |
-| A recap of three posts | | about ₹0.8 |
-| Captions for X and LinkedIn | ₹0.03 | ₹0.03 |
-| A caption in another language | | about ₹0.3 |
-| Dubbing a film | | ₹7 to 9 |
+| | At first | 26 December | 27 December |
+|---|---|---|---|
+| Three posts, with captions | ₹3.4 | ₹1.2 to 1.9 | ₹0.6 to 1 |
+| Three posts in two languages | | | about ₹1.5 |
+| A film with a voice | ₹1.8 | about ₹1 | about ₹0.8 |
+| A carousel | ₹1.6 | ₹0.4 to 0.7 | ₹0.3 to 0.5 |
+| A caption in another language | | about ₹0.3 | about ₹0.3, and nothing the second time |
+| Dubbing a film | | ₹7 to 9 | ₹7 to 9 |
 
 How the cost came down:
 
-- **The right model for each job.** Most of the money went to GLM 5.3 for layouts. Set side by side on the same ideas, GLM 5.3 Flash laid them out as well for about a tenth of the price. GLM 5.3 now only writes where the wording matters most.
-- **Cheaper drafts, fewer rounds.** Of the two sets of ideas for every post, one now comes from the cheap model, and so does the editor's ranking. A film is not sent back a second time for a small thing.
-- **Checks that cost a paisa.** Prism answers with probabilities and writes nothing, so a fact check costs almost nothing.
+- **The right model for each job.** GLM 5.3 Flash writes and lays out everything. Side by side on three stories, GLM 5.3 wrote films and slides no better, cost about ten times more a word and often ran out of time. Now it only steps in when the quick model fails twice.
+- **Nothing thrown away.** The model often forgot the last row of its ideas, and Laawab threw all six away and paid again. Now it fills that row in itself.
+- **Ask the cheap one again.** When a layout came back with broken JSON, a bigger model was asked, and one such answer cost ₹0.72, more than a whole set of three posts can. Now the quick one gets a second try first.
+- **Fewer rounds.** A post or a film with one small thing left to fix is not sent back a second time.
+- **Checks that cost a paisa.** Prism answers with probabilities and writes nothing, so scoring ideas and checking captions costs almost nothing.
 - **Pay only for what you ask for.** Captions are translated one at a time, when you press the button.
 - **A ceiling.** The server adds up what every call costs and stops at 150 rupees a day. `DEBUG_COST=1` prints the price of each call.
 
