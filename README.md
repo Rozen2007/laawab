@@ -4,7 +4,7 @@
 
 Your build is a series. Laawab writes the next episode.
 
-**[Try it live](https://laawab.onrender.com/)**. If nobody has used it for a while, the first page takes about a minute to wake up. Press "See a finished one" to look at a whole run without typing or waiting.
+**[Try it live](https://laawab.onrender.com/)**. Press "See a finished one" to look at a whole run without typing or waiting.
 
 [![A tour of the app, from one story to a post, a film, a carousel and a recap. Click to watch it with sound](docs/demo.gif)](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@83195b69279555090b7f96aec03ef4218032085d/docs/demo.mp4)
 
