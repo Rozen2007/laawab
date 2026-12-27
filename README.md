@@ -22,8 +22,9 @@ The videos open and play in your browser.
 1. Open [laawab.onrender.com](https://laawab.onrender.com/) and press **See a finished one**. You get a whole finished run: three posts, the film, its Tamil dub, the carousel, the recap and posts in two languages. It costs nothing and needs no typing.
 2. Now make your own. Say or type one thing that happened today, press **Next**, and answer the one question.
 3. Pick a post and tell it what to change, such as "make it blue".
-4. Press **Make the film** and listen.
-5. Under **Promise the next episode**, say what you will do next. Then reload the page: it asks how it went.
+4. Press **Post on X**. X opens with your caption, and the picture is ready to paste. Nothing goes out until you press Post there.
+5. Press **Make the film** and listen.
+6. Under **Promise the next episode**, say what you will do next. Then reload the page: it asks how it went.
 
 ## What it is for
 
@@ -60,6 +61,7 @@ The name is *bawaal*, which means chaos, read backwards. Built for the Sarvam Ye
 | **A dub** | The same film in another language, in the same voice. |
 | **A carousel** | Three to five slides, if your story has steps. Saved as a PDF for LinkedIn or as pictures for X. |
 | **Captions** | For X and LinkedIn, in the way you talk, checked against what you said. |
+| **Quick share** | One tap opens X or LinkedIn with your caption in it and hands you the picture. On a phone it opens the share menu. You press Post yourself. |
 | **Two languages** | One line in Hindi, Tamil, Bengali or seven more, and one in English. |
 | **A promise** | The end of your post says what comes next, and Laawab asks you about it when you come back. |
 | **A recap** | "Previously on...": your last posts as one short film. |
@@ -100,7 +102,7 @@ flowchart TD
     G --> J["Change it by talking<br/>'make it blue'"]
     H --> J
     I --> J
-    J --> K["Download it, with drafts<br/>for X and LinkedIn"]
+    J --> K["One tap opens X or LinkedIn<br/>with your caption and picture"]
     K --> L["You post it yourself"]
     L -. "tomorrow: what happened since?" .-> A
 

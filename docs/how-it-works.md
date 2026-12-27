@@ -21,7 +21,7 @@ The details behind the [README](../README.md): how each part is made, what it co
 ```mermaid
 flowchart LR
     subgraph browser["Your browser"]
-        UI["Post page: story, ideas, changes, captions<br/>make.js, story.js"]
+        UI["Post page: story, ideas, changes, captions<br/>make.js, story.js, quick.js"]
         SERIES["Your last posts, kept on your device,<br/>and their recap<br/>series.js, recap.js"]
         COVER["Covers names and faces in a screenshot<br/>photo.js, cover.js"]
         FILM["Plays the film in time with the voice,<br/>and saves it as a video<br/>film.js, camera.js"]
@@ -94,7 +94,7 @@ There is no template, and no drawn scenes. Each post is one idea made of big typ
 2. It writes twelve ideas. A fact check repairs or drops anything you never said, an editor ranks the rest, and ideas that look like an earlier Laawab post are replaced. Three are left, each in its own mood: loud, quiet, elegant, plain, a sign, a thing from the story, or your picture.
 3. A model lays each one out as a list of flat layers: words, boxes, lines, simple signs, your picture. Your browser draws them. It measures the ink of every letter, so each word fills its box exactly and isn't cut off by accident.
 4. The browser reports what collides or is hard to read, a second model looks at the result, and the post is corrected. It is also compared with earlier posts by how it looks, meaning its mood, paper colour and typeface, so a new idea can't come out as an old poster. If it still isn't good enough it starts over once, and then drops that idea.
-5. Pick one, change it by talking ("make it blue"), and download it with captions for X and LinkedIn.
+5. Pick one, change it by talking ("make it blue"), and share it: one tap opens X or LinkedIn with your caption, and you press Post there.
 
 A post is data, never code. `poster.js` lets in only numbers, colours, words, simple shapes and typefaces from a fixed list. Your screenshot is only cropped, enlarged and framed, never altered, apart from the bars over people's names.
 
