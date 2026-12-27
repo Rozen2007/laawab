@@ -3,6 +3,7 @@ import { hearing } from './hearing.js';
 import { board, Film, mend } from './film.js';
 import { canvas, jpeg, loadFonts, render, resize } from './paint.js';
 import { pdf } from './pdf.js';
+import { making, task } from './notice.js';
 import { photo, photoIn, withPhoto } from './photo.js';
 import { recapOf } from './recap.js';
 import { endWith, reminder, week } from './promise.js';
@@ -74,7 +75,8 @@ async function pick(idea, made, card) {
   $('filmBox').hidden = $('deckBox').hidden = true; film?.stop(); reel = null; slides = null;
   place('voiceHere', 'filmHere'); $('goalHere').append($('goal')); $('promised').value = owed?.outcome === 'open' ? owed.promise : ''; put(); offerRecap(project()); $('recap').hidden = $('openRecap').hidden; open('result');
   api('chosen', { idea, poster: made.poster }).catch(() => {}); // only makes the next person's ideas more different
-  await draft().catch((err) => say('draftStatus', err.message, true));
+  const end = making('Writing your captions');
+  await draft().then(() => end('Your captions are ready.', 'captions'), (err) => { say('draftStatus', err.message, true); end('The captions didn’t work. Here is why.', 'draftStatus'); });
 }
 const picture = (made, alt) => Object.assign(new Image(), { src: made.canvas.toDataURL('image/png'), alt });
 const project = () => $('name').value.trim() || going || 'My project';
@@ -94,7 +96,10 @@ async function hearThem() {
   heard = said; $('tone').value = tone;
 }
 async function ideas() {
-  const mine = ++round;
+  const mine = ++round, end = making('Finding ideas in your story');
+  try { await design(mine, end); } finally { end(); }
+}
+async function design(mine, end) {
   $('pick').hidden = $('result').hidden = true;
   say('findStatus', 'Listening to how you talk');
   await hearThem().catch(() => {});
@@ -115,11 +120,17 @@ async function ideas() {
   });
   $('ideas').replaceChildren(...cards.map((c) => c.card));
   open('pick');
+  end(); const drawn = making('Designing your posts');
+  let first = true;
+  for (const c of cards) c.done.then((d) => { if (d?.good && first && mine === round) { first = false; making('')('Your first post is ready. The others are still coming.', 'pick'); } });
   // Nobody should leave with nothing. If none was good enough, show the least bad one and say what is wrong with it.
   const all = (await Promise.all(cards.map((c) => c.done))).filter(Boolean);
-  if (mine !== round || all.some((c) => c.good)) return;
+  if (mine !== round) return drawn();
+  const good = all.filter((c) => c.good).length;
+  if (good) return drawn(good > 1 ? `All ${good} posts are ready. Pick the one you like.` : 'Your post is ready.', 'pick');
   const best = all.sort((a, b) => a.made.wrong - b.made.wrong)[0];
   if (best) best.put(best.made);
+  drawn(best ? 'I made one post, but it needs a look.' : 'None of the posts worked. Here is why.', 'pick');
   say('pickStatus', best ? `None of these came out right. This is the closest. ${problems(best.made)[0] ?? ''}` : 'None of these worked. Try three new ideas, or add one more detail to your story.', true);
 }
 
@@ -133,7 +144,7 @@ press('next', 'nextStatus', async () => {
 press('find', 'findStatus', ideas);
 press('again', 'findStatus', ideas);
 
-press('change', 'changeStatus', async () => {
+task('change', 'changeStatus', { doing: 'Changing your post', ready: 'Your post is changed.', where: 'picture' }, async () => {
   const wish = $('wish').value.trim();
   if (!wish) throw new Error('Say or type what should change.');
   const from = chosen;
@@ -143,6 +154,7 @@ press('change', 'changeStatus', async () => {
   before.push(from); chosen = { idea: from.idea, ...next, id: from.id };
   if (from.next) chosen.next = await dress(from.next, chosen.poster).catch(() => from.next);
   put(); slides = null; $('deckBox').hidden = true; $('wish').value = ''; say('changeStatus', next.claims.length ? `Done, but check this. ${next.claims[0]}` : 'Done. Is that better?', next.claims.length > 0);
+  return true;
 });
 $('undo').onclick = () => { const { next } = chosen; chosen = before.pop(); chosen.next ??= next; put(); slides = null; $('deckBox').hidden = true; say('changeStatus', 'Back to the one before.'); };
 press('download', 'changeStatus', async () => {
@@ -186,6 +198,7 @@ async function shoot() {
   if (chosen !== from) return; // they picked or changed the post meanwhile
   await show({ lines, audio, proof, scenes: mend(best.scenes), fonts: best.fonts, photo: photo?.full, language });
   say('filmStatus', 'Watch it once before you post. Every word was written by AI.');
+  return true;
 }
 async function show(made) {
   reel = { ...made, dubs: {} };
@@ -193,10 +206,9 @@ async function show(made) {
   await film.load(reel); showHeard();
   $('spoken').value = reel.lines.map((l) => l.say).join('\n');
   $('filmBox').hidden = false; for (const id of ['saveStatus', 'dubStatus', 'spokenStatus']) say(id, NOTES[id]);
-  $('film').scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 const NOTES = { saveStatus: '', dubStatus: $('dubStatus').textContent, spokenStatus: $('spokenStatus').textContent };
-press('shoot', 'filmStatus', shoot);
+task('shoot', 'filmStatus', { doing: 'Making your film', ready: 'Your film is ready.', where: 'film' }, shoot);
 $('playFilm').onclick = $('film').onclick = async () => {
   if (film.halt) return film.stop();
   $('playFilm').textContent = 'Stop';
@@ -231,7 +243,7 @@ function offerRecap(name) {
   $('openRecap').hidden = many < 2; if (many < 2) $('recap').hidden = true;
 }
 $('openRecap').onclick = () => { if ($('result').hidden) place('recapVoice', 'recapFilm'); open('recap'); };
-press('makeRecap', 'recapStatus', async () => {
+task('makeRecap', 'recapStatus', { doing: 'Making your recap', ready: 'Your recap is ready.', where: 'film' }, async () => {
   const { language, voice } = VOICES(), title = recapped === 'My project' ? '' : recapped;
   needVoice(voice);
   film?.stop(); $('filmBox').hidden = true; reel = null; place($('result').hidden ? 'recapVoice' : 'voiceHere', 'recapFilm');
@@ -244,6 +256,7 @@ press('makeRecap', 'recapStatus', async () => {
   if (of !== recapped || reel) return; // they went on to something else meanwhile
   await show({ lines, audio, proof, scenes, fonts, language });
   say('recapStatus', 'Watch it once before you post. The voice-over was written by AI from what you told Laawab.');
+  return true;
 });
 
 // The film's voice in other languages, by Content Studio.
@@ -258,7 +271,7 @@ function showHeard(now = sameAs(reel.language)) {
   $('heard').hidden = made.length < 2;
   $('dubLanguage').replaceChildren(...Object.entries(DUBS()).filter(([l]) => !made.includes(l)).map(([l, name]) => new Option(name, l)));
 }
-press('dub', 'dubStatus', async () => {
+task('dub', 'dubStatus', { doing: 'Dubbing your film', ready: 'Your dubbed film is ready.', where: 'film' }, async () => {
   const of = reel, language = $('dubLanguage').value;
   say('dubStatus', 'Handing it over');
   const { id } = await api('film/dub', { audio: of.audio, proof: of.proof, from: of.language, language });
@@ -272,7 +285,8 @@ press('dub', 'dubStatus', async () => {
     if (of !== reel) return;
     of.dubs[language] = got.audio;
     await film.load({ ...of, dub: got.audio }); showHeard(language);
-    return say('dubStatus', `Done. Press play. Ask someone who speaks ${DUBS()[language]} to listen before you post it.`);
+    say('dubStatus', `Done. Press play. Ask someone who speaks ${DUBS()[language]} to listen before you post it.`);
+    return true;
   }
   throw new Error('That is taking too long. Please try again later.');
 });
@@ -340,9 +354,9 @@ async function deal(wish) {
   const deck = mend([...best.deck, from.poster]).slice(0, -1);
   slides = { words, deck, fonts: best.fonts, canvases: [from.canvas, ...deck.map((poster) => render({ poster }, photo?.full).canvas)] };
   putDeck(); $('deckBox').hidden = false; tell('Read every slide before you post. AI wrote them.');
-  if (!wish) $('deckBox').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  return true;
 }
-press('deal', 'deckStatus', () => deal());
+task('deal', 'deckStatus', { doing: 'Making your carousel', ready: 'Your carousel is ready.', where: 'deck' }, () => deal());
 press('deckChange', 'deckStatus', async () => {
   const wish = $('deckWish').value.trim();
   if (!wish) throw new Error('Say what should change, and on which slide.');

@@ -11,8 +11,14 @@
 </head>
 <body>
 <header><button id="logo" aria-label="Laawab, which is bawaal backwards">LAAWAB</button></header>
+<nav id="steps" aria-label="The four steps"><ol>
+  <li><button data-part="start">Tell it what happened</button></li>
+  <li><button data-part="one" disabled>Answer one question</button></li>
+  <li><button data-part="pick" disabled>Pick a post</button></li>
+  <li><button data-part="result" disabled>Finish and share it</button></li>
+</ol></nav>
 <main>
-  <section class="start">
+  <section class="start" id="start">
     <div class="tell">
     <h1>Your build was a bawaal. Make it laawab.</h1>
     <p class="lead">Your build is a series. Laawab writes the next episode.</p>
@@ -82,6 +88,7 @@
   </section>
 
   <section id="one" hidden>
+    <p>One question, to find the detail that makes this post yours.</p>
     <label for="answer" id="question"></label>
     <textarea id="answer" rows="3" maxlength="1000"></textarea>
     <div class="talk"><button id="mic2" class="mic" data-state="idle"><span></span>Tap and talk</button><p class="status" id="mic2Status" role="status">The odd little details make the post.</p></div>
@@ -93,6 +100,7 @@
 
   <section id="pick" hidden>
     <h2>Which one is you?</h2>
+    <p>Three different posts from your story. They appear here one by one, in about a minute. Tap the one you like, and you can change it on the next step.</p>
     <div id="ideas"></div>
     <p class="status" id="pickStatus" role="status"></p>
     <button id="again" class="quiet">Three new ideas</button>
@@ -102,7 +110,14 @@
     <div class="work">
       <img id="picture" alt="">
       <div class="edit">
-        <h2>Make it yours</h2>
+        <h2>Your post is ready</h2>
+        <p>Download it with its caption, and you can post it now. If you want more from the same story:</p>
+        <ul id="menu">
+          <li><button data-go="captions">Captions</button> The words to post with it, for X and LinkedIn.</li>
+          <li><button data-go="promisePart">Next episode</button> Say what you’ll do next, and I’ll ask you about it.</li>
+          <li><button data-go="filmPart">Film</button> A voice tells your story in up to 25 seconds.</li>
+          <li><button data-go="deckPart">Carousel</button> Your story as slides to swipe through.</li>
+        </ul>
         <label for="wish">What should change?</label>
         <input id="wish" maxlength="400" placeholder="Make it blue. Shorter first line." autocomplete="off">
         <div class="talk"><button id="mic3" class="mic" data-state="idle"><span></span>Say it</button><p class="status" id="mic3Status" role="status"></p></div>
@@ -110,7 +125,31 @@
         <p class="status" id="changeStatus" role="status"></p>
         <button id="download" class="big">Download the post</button>
         <p class="status">Check every word in it before you post.</p>
-    <h2>Promise the next episode</h2>
+    <h2 id="captions">Your captions</h2>
+    <label>How you sound<textarea id="tone" rows="4" maxlength="900" aria-describedby="toneNote"></textarea></label>
+    <p class="status" id="toneNote">This is what I hear in your words. Change it if that isn’t you, then write the caption again.</p>
+    <div class="pair"><label>Write it in<select id="postLanguage"><option value="same">The way I told it</option><option value="hinglish">Hinglish, in English letters</option></select></label></div>
+    <button id="draft" class="quiet">Write it again</button>
+    <p class="status" id="draftStatus" role="status"></p>
+    <label>For X<textarea id="x" rows="5"></textarea></label>
+    <p class="status" id="xCount"></p>
+    <div class="row"><button id="copyX" class="quiet">Copy</button><a id="openX" class="button quiet" target="_blank" rel="noopener">Open X with this text</a></div>
+    <label>For LinkedIn<textarea id="linkedin" rows="10"></textarea></label>
+    <div class="row"><button id="copyLinkedin" class="quiet">Copy</button><a class="button quiet" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener">Open LinkedIn</a></div>
+    <p class="status" id="copyStatus" role="status"></p>
+    <h3>In another language too</h3>
+    <div class="pair"><label>Language<select id="otherLanguage"></select></label>
+      <label>Speaks as<select id="gender"><option value="">Not said</option><option value="Female">A woman</option><option value="Male">A man</option></select></label></div>
+    <p class="status">In languages such as Hindi, “I went” is different for a man and a woman.</p>
+    <div class="row"><button id="translateX" class="quiet">Translate the one for X</button><button id="translateLinkedin" class="quiet">Translate the one for LinkedIn</button></div>
+    <p class="status" id="translateStatus" role="status"></p>
+    <div id="translated" hidden>
+      <label><span id="translatedFor"></span><textarea id="other" rows="8"></textarea></label>
+      <p class="status" id="otherCount"></p>
+      <div class="row"><button id="copyOther" class="quiet">Copy</button></div>
+      <p class="status" id="copy2Status" role="status"></p>
+    </div>
+    <h2 id="promisePart">Promise the next episode</h2>
         <p>End your post on what you’ll do next. When you come back, I ask how it went, and that is your next post.</p>
         <label for="promised">What will you do next?</label>
         <input id="promised" maxlength="200" placeholder="Teach it the difference between a bell and a coin." autocomplete="off">
@@ -123,7 +162,7 @@
           <p class="status" id="remindStatus" role="status">The reminder is a calendar file. Nothing is sent to anybody.</p>
         </div>
         <div id="goalHere"></div>
-    <h2>Make it a film</h2>
+    <h2 id="filmPart">Make it a film</h2>
         <p>A voice tells how it happened, the words act it out, and it ends on your post.</p>
         <div id="voiceHere"><div id="voiceChoice">
         <div class="pair"><label>Spoken in<select id="filmLanguage"></select></label><label>Voice<select id="filmVoice"></select></label></div>
@@ -151,7 +190,7 @@
             <p class="status" id="spokenStatus" role="status">The words on screen stay the same.</p>
           </details>
         </div></div>
-    <h2>Make it a carousel</h2>
+    <h2 id="deckPart">Make it a carousel</h2>
         <p>For a story with steps. Your post is the first slide, and the rest tell what happened next.</p>
         <button id="deal" class="big">Make the carousel</button>
         <p class="status" id="deckStatus" role="status">About half a minute.</p>
@@ -163,30 +202,6 @@
           <div class="row"><button id="deckPdf">Save for LinkedIn</button><button id="deckPictures" class="quiet">Save the pictures for X</button></div>
           <p class="status" id="deckSaved" role="status"></p>
         </div>
-    <h2>Your caption</h2>
-    <label>How you sound<textarea id="tone" rows="4" maxlength="900" aria-describedby="toneNote"></textarea></label>
-    <p class="status" id="toneNote">This is what I hear in your words. Change it if that isn’t you, then write the caption again.</p>
-    <div class="pair"><label>Write it in<select id="postLanguage"><option value="same">The way I told it</option><option value="hinglish">Hinglish, in English letters</option></select></label></div>
-    <button id="draft" class="quiet">Write it again</button>
-    <p class="status" id="draftStatus" role="status"></p>
-    <label>For X<textarea id="x" rows="5"></textarea></label>
-    <p class="status" id="xCount"></p>
-    <div class="row"><button id="copyX" class="quiet">Copy</button><a id="openX" class="button quiet" target="_blank" rel="noopener">Open X with this text</a></div>
-    <label>For LinkedIn<textarea id="linkedin" rows="10"></textarea></label>
-    <div class="row"><button id="copyLinkedin" class="quiet">Copy</button><a class="button quiet" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener">Open LinkedIn</a></div>
-    <p class="status" id="copyStatus" role="status"></p>
-    <h3>In another language too</h3>
-    <div class="pair"><label>Language<select id="otherLanguage"></select></label>
-      <label>Speaks as<select id="gender"><option value="">Not said</option><option value="Female">A woman</option><option value="Male">A man</option></select></label></div>
-    <p class="status">In languages such as Hindi, “I went” is different for a man and a woman.</p>
-    <div class="row"><button id="translateX" class="quiet">Translate the one for X</button><button id="translateLinkedin" class="quiet">Translate the one for LinkedIn</button></div>
-    <p class="status" id="translateStatus" role="status"></p>
-    <div id="translated" hidden>
-      <label><span id="translatedFor"></span><textarea id="other" rows="8"></textarea></label>
-      <p class="status" id="otherCount"></p>
-      <div class="row"><button id="copyOther" class="quiet">Copy</button></div>
-      <p class="status" id="copy2Status" role="status"></p>
-    </div>
       </div>
     </div>
   </section>
@@ -200,6 +215,7 @@
     <div id="recapFilm"></div>
   </section>
 </main>
+<div id="notices" role="status"></div>
 <footer>
   <p>AI writes the ideas, the layouts, the films and the captions, and speaks the films, so check them. Laawab is a hackathon entry, not a Sarvam product.</p>
   <details><summary>What happens to what you give me</summary>
