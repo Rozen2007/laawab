@@ -111,9 +111,12 @@
       <img id="picture" alt="">
       <div class="edit">
         <h2>Your post is ready</h2>
-        <p>Download it with its caption, and you can post it now. If you want more from the same story:</p>
+        <p id="shareNote">One tap opens X or LinkedIn with your caption, and hands you the picture. Nothing goes out until you press Post there.</p>
+        <div class="row" id="share"><button id="postX" class="big" disabled>Post on X</button><button id="postLinkedin" class="big" disabled>Post on LinkedIn</button><a id="shareLink" class="button quiet" target="_blank" rel="noopener" hidden></a></div>
+        <p class="status" id="shareStatus" role="status"></p>
+        <h3>More from the same story</h3>
         <ul id="menu">
-          <li><button data-go="captions">Captions</button> The words to post with it, for X and LinkedIn.</li>
+          <li><button data-go="captions">Captions</button> Read them and change them before you post.</li>
           <li><button data-go="promisePart">Next episode</button> Say what you’ll do next, and I’ll ask you about it.</li>
           <li><button data-go="filmPart">Film</button> A voice tells your story in up to 25 seconds.</li>
           <li><button data-go="deckPart">Carousel</button> Your story as slides to swipe through.</li>
@@ -123,7 +126,7 @@
         <div class="talk"><button id="mic3" class="mic" data-state="idle"><span></span>Say it</button><p class="status" id="mic3Status" role="status"></p></div>
         <div class="row"><button id="change">Change it</button><button id="undo" class="quiet" hidden>Undo</button></div>
         <p class="status" id="changeStatus" role="status"></p>
-        <button id="download" class="big">Download the post</button>
+        <button id="download" class="quiet">Download the post</button>
         <p class="status">Check every word in it before you post.</p>
     <h2 id="captions">Your captions</h2>
     <label>How you sound<textarea id="tone" rows="4" maxlength="900" aria-describedby="toneNote"></textarea></label>

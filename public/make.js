@@ -6,6 +6,7 @@ import { pdf } from './pdf.js';
 import { making, task } from './notice.js';
 import { photo, photoIn, withPhoto } from './photo.js';
 import { recapOf } from './recap.js';
+import { quickShare, ready } from './quick.js';
 import { endWith, reminder, week } from './promise.js';
 import { earlier, episodes, forget, goal, keep, setGoal, settle, when } from './series.js';
 import { useExample } from './example.js';
@@ -75,8 +76,9 @@ async function pick(idea, made, card) {
   $('filmBox').hidden = $('deckBox').hidden = true; film?.stop(); reel = null; slides = null;
   place('voiceHere', 'filmHere'); $('goalHere').append($('goal')); $('promised').value = owed?.outcome === 'open' ? owed.promise : ''; put(); offerRecap(project()); $('recap').hidden = $('openRecap').hidden; open('result');
   api('chosen', { idea, poster: made.poster }).catch(() => {}); // only makes the next person's ideas more different
+  $('x').value = $('linkedin').value = ''; // the last post's captions are not this one's
   const end = making('Writing your captions');
-  await draft().then(() => end('Your captions are ready.', 'captions'), (err) => { say('draftStatus', err.message, true); end('The captions didn’t work. Here is why.', 'draftStatus'); });
+  await draft().then((done) => end(done && 'Your captions are ready.', 'share'), (err) => { say('draftStatus', err.message, true); end('The captions didn’t work. Here is why.', 'draftStatus'); });
 }
 const picture = (made, alt) => Object.assign(new Image(), { src: made.canvas.toDataURL('image/png'), alt });
 const project = () => $('name').value.trim() || going || 'My project';
@@ -370,13 +372,17 @@ press('deckPictures', 'deckSaved', async () => {
 });
 
 async function draft() {
-  say('draftStatus', 'Writing your caption');
-  const posts = await api('posts', { ...material(), picture: `${chosen.idea.line}. ${chosen.idea.small} ${chosen.idea.form}`.slice(0, 600), postLanguage: $('postLanguage').value, samples: $('samples').value });
+  say('draftStatus', 'Writing your caption'); ready('Your caption is being written.', false, true);
+  const from = chosen, still = () => chosen.id === from.id && chosen.idea === from.idea; // false if they picked another one meanwhile
+  const posts = await api('posts', { ...material(), picture: `${chosen.idea.line}. ${chosen.idea.small} ${chosen.idea.form}`.slice(0, 600), postLanguage: $('postLanguage').value, samples: $('samples').value }).catch((err) => { if (still()) ready('The caption didn’t come. Write your own below, or try again there.', true); throw err; });
+  if (!still()) return;
   $('linkedin').value = posts.linkedin; $('x').value = posts.x; $('x').oninput(); $('translated').hidden = true; say('translateStatus', '');
-  endCaptions();
+  endCaptions(); ready(posts.doubts.length ? `Read the caption first. You may not have said this: ${posts.doubts.join(' ')}` : '', posts.doubts.length > 0);
   say('draftStatus', posts.doubts.length ? `You may not have said this. ${posts.doubts.join(' ')}` : posts.checked ? 'Checked against your story. Read it once yourself before you post.' : 'I couldn’t check this against your story. Read every fact before you post.', posts.doubts.length > 0);
+  return true;
 }
 press('draft', 'draftStatus', draft);
+quickShare(() => chosen.canvas);
 const translations = new Map(); // so that going back to a language costs nothing
 for (const [button, from, site] of [['translateX', 'x', 'X'], ['translateLinkedin', 'linkedin', 'LinkedIn']]) press(button, 'translateStatus', async () => {
   const language = $('otherLanguage').value, name = $('otherLanguage').selectedOptions[0].text;
