@@ -17,6 +17,14 @@ Your build is a series. Laawab writes the next episode.
 
 The videos open and play in your browser.
 
+## Try it in two minutes
+
+1. Open [laawab.onrender.com](https://laawab.onrender.com/) and press **See a finished one**. You get a whole finished run: three posts, the film, its Tamil dub, the carousel, the recap and posts in two languages. It costs nothing and needs no typing.
+2. Now make your own. Say or type one thing that happened today, press **Next**, and answer the one question.
+3. Pick a post and tell it what to change, such as "make it blue".
+4. Press **Make the film** and listen.
+5. Come back tomorrow in the same browser. It shows your last post and asks what happened since.
+
 ## What it is for
 
 You want to post more about what you build. You sit down, and it comes out as "excited to share". So you post once, and then never again.
