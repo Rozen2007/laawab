@@ -1,10 +1,13 @@
 // What every prompt starts from: which model does what, what the builder told us, and how they talk.
 import { LANGUAGES, mixed } from './languages.js';
 
-export const THINKERS = ['glm5.3', 'glm5.3-flash'];
-/** Laying out: side by side, GLM 5.3 Flash set the same ideas as well as GLM 5.3, for a tenth of the price. */
-export const DRAWERS = ['glm5.3-flash', 'glm5.3'];
-export const JUDGES = ['glm5.3-flash', 'gemma4'];
+/** Writing: GLM 5.3 wrote no better in side by side runs, cost about ten times more and often ran out of time, so it only steps in when the quick one fails twice. */
+export const THINKERS = ['glm5.3-flash', 'glm5.3-flash', 'glm5.3'];
+/** Laying out: side by side, GLM 5.3 Flash set the same ideas as well as GLM 5.3, for a tenth of the price. It sometimes breaks its JSON, and asking it again is far cheaper than asking a bigger model. */
+export const DRAWERS = THINKERS;
+/** Looking at pictures and correcting them. One layout from Gemma can cost more than all the rest of a visit, so it is the last resort. */
+export const FIXERS = ['glm5.3-flash', 'glm5.3-flash', 'gemma4'];
+export const JUDGES = FIXERS;
 export const QUICK = { effort: 'low', timeoutMs: 60_000 };
 
 /** What a later post in a series needs to know about the ones before it. */

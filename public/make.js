@@ -36,7 +36,7 @@ const problems = (made) => [...made.claims.map((c) => `Not true, take it out: ${
 /** Has a design corrected until nothing is wrong. A correction that makes things worse is not used. */
 async function improve(story, idea, first, wish) {
   let best = first;
-  for (let i = 0; i < FIXES && (best.wrong || (wish && i === 0)); i++) {
+  for (let i = 0; i < FIXES && (i ? !fit(best) || best.wrong > 1 : best.wrong || wish); i++) { // one small thing is worth one more look, not two
     const asked = wish && i === 0;
     try {
       const next = await judge(story, idea, await look(await api('redesign', { ...story, idea, poster: best.poster, faults: problems(best), hasPhoto: Boolean(photo), picture: jpeg(resize(best.canvas, 720)), ...(asked && { wish }) })));
@@ -326,10 +326,13 @@ async function draft() {
   say('draftStatus', posts.doubts.length ? `You may not have said this. ${posts.doubts.join(' ')}` : posts.checked ? 'Checked against your story. Read it once yourself before you post.' : 'I couldn’t check this against your story. Read every fact before you post.', posts.doubts.length > 0);
 }
 press('draft', 'draftStatus', draft);
+const translations = new Map(); // so that going back to a language costs nothing
 for (const [button, from, site] of [['translateX', 'x', 'X'], ['translateLinkedin', 'linkedin', 'LinkedIn']]) press(button, 'translateStatus', async () => {
   const language = $('otherLanguage').value, name = $('otherLanguage').selectedOptions[0].text;
   say('translateStatus', `Translating into ${name}`);
-  const { text, numbersKept } = await api('posts/translate', { post: $(from).value, language, gender: $('gender').value });
+  const wanted = { post: $(from).value, language, gender: $('gender').value }, key = JSON.stringify(wanted);
+  if (!translations.has(key)) translations.set(key, await api('posts/translate', wanted));
+  const { text, numbersKept } = translations.get(key);
   $('other').value = text; $('other').lang = language; $('translatedFor').textContent = `For ${site}, in ${name}`;
   const count = () => { const n = [...$('other').value].length; say('otherCount', site === 'X' ? `${n} of 280 characters` : '', n > 280); };
   $('other').oninput = count; count(); $('translated').hidden = false;

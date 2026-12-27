@@ -302,9 +302,10 @@ test('ideas keep words in Indian letters, and posts in two languages need both',
   const ideas = readIdeas([idea('पूरी बस जाग गई / except me'), idea('"except me"'), idea('conductor ने हिलाया / still asleep')].join('\n\n'));
   assert.deepEqual(ideas.map((i) => i.line), ['पूरी बस जाग गई / except me', 'except me', 'conductor ने हिलाया / still asleep']);
   assert.equal(ideas[0].small, 'मैंने एक app बनाया'); assert.equal(ideas[0].look, '#FF0000 paper');
-  assert.deepEqual(inBoth(ideas, 'hi-IN').map((i) => i.line), ['पूरी बस जाग गई except me']);
+  assert.deepEqual(inBoth(ideas, 'hi-IN').map((i) => i.line), ['पूरी बस जाग गई except me', 'conductor ने हिलाया still asleep']);
   assert.deepEqual(inBoth(ideas.slice(1), 'hi-IN').map((i) => i.line), ['conductor ने हिलाया still asleep']);
   assert.equal(inBoth(ideas, '').length, 3);
+  assert.deepEqual(inBoth([{ line: 'पूरी बस जाग गई / main soya raha' }, { line: 'सब उठे / मैं सोया' }], 'hi-IN'), []);
 });
 
 test('words in Indian letters are always set in a face that has them', () => {
@@ -314,4 +315,9 @@ test('words in Indian letters are always set in a face that has them', () => {
 
 test('a caption says who did it before it is translated', () => {
   assert.equal(withSubject('Built an alarm. Tested it twice. It woke me. Built in India.'), 'I built an alarm. I tested it twice. It woke me. Built in India.');
+});
+
+test('ideas survive when the model forgets to say what kind they are', () => {
+  const [idea] = readIdeas('LINE: The dog owes 340 rupees\nSMALL: A stranger added his dog.\nFORM: A flat member card for "Bruno", cropped, with Rupees 340 set large.\nLOOK: #FF0000 paper\nMOOD: object\nMOMENT: A stranger came');
+  assert.match(idea.kind, /^object: A flat member card/); assert.doesNotMatch(idea.kind, /Bruno|340|Rupees/);
 });

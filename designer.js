@@ -1,5 +1,5 @@
 // Finds one sharp idea in one person's own moment, lays it out as a poster, and keeps it unlike the ones Laawab made before.
-import { DRAWERS, facts, IGNORE, JUDGES, mixOf, QUICK, THINKERS, voiceOf } from './brief.js';
+import { DRAWERS, facts, FIXERS, IGNORE, JUDGES, mixOf, QUICK, THINKERS, voiceOf } from './brief.js';
 import { FACES, facesFor } from './fonts.js';
 import { LANGUAGES, scriptsIn } from './languages.js';
 import { plan, readLook, sameness, usesPhoto } from './looks.js';
@@ -80,32 +80,36 @@ FORM: what the post is and how its layout makes the idea land, exactly enough to
 LOOK: two or three flat colours as #hex, paper first, the kind of lettering, and why they belong to this story. The six papers are six clearly different colours: three strong ones you would notice across a street, a clear pale tint such as mint, sky or lilac, a deep one, and at most one white, only where the thing really is white. A quiet idea can sit on a strong colour, and is often best there. No cream, beige or grey, unless the borrowed object truly has that colour
 MOOD: one word from the list
 MOMENT: what it is about, in one plain sentence to the builder starting with "You" or "Your"
-KIND: the form and the trick in at most 12 words, with no names, no product and nothing personal`;
+KIND: the form and the trick in at most 12 words, with no names, no product and nothing personal
+Every one of the six ideas has all seven rows, down to its KIND.`;
 
 /** What LINE is when the post is in two languages: it takes the place of the usual one, or the models keep to the simpler rule. */
-const TWO_LINES = `LINE: the big words, as two phrases with " / " between them, always both: one in NATIVE, in LETTERS letters, with no English word in it, and one in English, either one first. Together they are one thought: the first sets it up and the second turns it, the way a friend switches language for the punchline. Never the same thing twice. 2 to 5 words in each. Read alone, the two phrases make complete sense to someone who knows nothing yet, and the NATIVE one is something a native speaker would really say aloud, with complete grammar. The shape, from another story: "सब ठीक था / until I deployed"`;
+const TWO_LINES = `LINE: the big words, as two phrases with " / " between them, one in each language. Ideas 1, 3 and 5: NATIVE phrase / English phrase. Ideas 2, 4 and 6: English phrase / NATIVE phrase. The NATIVE phrase is in LETTERS letters with no English word in it. The English phrase is plain English that somebody who knows no NATIVE can read. Together they are one thought: the first sets it up and the second turns it, the way a friend switches language for the punchline. Never the same thing twice. 2 to 5 words in each. Read alone, the two phrases make complete sense to someone who knows nothing yet, and the NATIVE one is something a native speaker would really say aloud, with complete grammar. The shape, from other stories: "सब ठीक था / until I deployed", "it works / सिर्फ मेरे यहाँ"`;
 const TWO = `SMALL is always the mix as people talk it, mostly NATIVE in its own letters: never only English, whatever the builder wrote in. FORM says which of the two languages is enormous and which is small: the two scripts look different, and that contrast is what the design plays with. FORM, LOOK, MOOD, MOMENT and KIND are written in English.`;
 /** The rules for ideas, in the languages they chose. */
 const ideasFor = (input) => {
   const { name, letters } = LANGUAGES[input.mix] ?? {};
   return `${letters ? IDEAS.replace(/^LINE: .*$/m, TWO_LINES.replaceAll('NATIVE', name).replace('LETTERS', letters)) : IDEAS}\n\n${voiceOf(input)}${mixOf(input, TWO)}`;
 };
-/** The ideas that really have both languages. Those with a pure phrase in each come first, and are enough if there are any. */
+const SPELLED = /\b(?:main|mujhe|maine|mer[aei]|nahi|hai|tha|thi|sab|sirf|kar|k[aio]|ne|se|aur|hua|phir)\b/i; // Hindi in English letters, which is not English
+/** The ideas that really have both languages. Those with a pure phrase in each are enough if there are three. */
 export function inBoth(ideas, mix) {
   const { letters } = LANGUAGES[mix] ?? {};
   if (!letters) return ideas;
   const parts = (idea) => idea.line.split(/\s+\/\s+/), own = (idea) => parts(idea).filter((p) => scriptsIn(p).includes(letters));
-  const both = ideas.filter((i) => parts(i).length === 2 && own(i).length === 1), pure = both.filter((i) => !/[a-z]/i.test(own(i)[0]));
-  return (pure.length ? pure : both).map((i) => ({ ...i, line: parts(i).join(' ') }));
+  const both = ideas.filter((i) => parts(i).length === 2 && own(i).length === 1 && !parts(i).some((p) => !own(i).includes(p) && SPELLED.test(p))), pure = both.filter((i) => !/[a-z]/i.test(own(i)[0]));
+  return (pure.length > 2 ? pure : both).map((i) => ({ ...i, line: parts(i).join(' ') }));
 }
 
+/** What kind of post it is when the model forgot to say, from its form. Whatever could be the builder's own goes, because this line is kept to compare later posts with. */
+const kindOf = ({ form, mood }) => clean(`${mood}: ${form.replace(/["“'‘][^"”'’]*["”'’]/g, '').replace(/(?<=\S\s+)\p{Lu}\S*|\S*\d\S*/gu, '').split(/\s+/).slice(0, 14).join(' ')}`, 110);
 const FIELDS = ['LINE', 'SMALL', 'FORM', 'LOOK', 'MOOD', 'MOMENT', 'KIND'];
 export function readIdeas(answer) {
   const ideas = answer.replace(/\*\*/g, '').split(/(?=^\W*LINE\W)/m).map((part) => {
     // \W would count Hindi letters as punctuation and eat them
     const get = (key) => clean(new RegExp(`^\\W*${key}[^\\p{L}\\p{M}\\p{N}#"'“‘]+([\\s\\S]*?)(?=^\\W*(?:${FIELDS.join('|')})\\W|$(?![\\s\\S]))`, 'mu').exec(part)?.[1], 600).replace(/^["“](.*)["”]$/, '$1');
     return Object.fromEntries(FIELDS.map((f) => [f.toLowerCase(), f === 'KIND' ? clean(get(f).replace(/\s*#*\s*(?:IDEA\s*)?\d+\W*$/i, ''), 110) : get(f)]));
-  }).filter((i) => i.line && i.form && i.kind).slice(0, 6).map((i) => ({ ...i, mood: Object.keys(MOODS).find((m) => i.mood.toLowerCase().includes(m)) ?? 'loud' }));
+  }).filter((i) => i.line && i.form).slice(0, 6).map((i) => ({ ...i, mood: Object.keys(MOODS).find((m) => i.mood.toLowerCase().includes(m)) ?? 'loud' })).map((i) => ({ ...i, kind: i.kind || kindOf(i) }));
   if (!ideas.length) throw new Error('No usable ideas came back.');
   return ideas;
 }
@@ -195,8 +199,8 @@ export async function findIdeas(input, used) {
     const avoid = [...used.slice(-60), ...refused, ...fresh.map((i) => i.kind)];
     const taken = round && avoid.length ? `\n\nAlready used. Do not suggest these or anything that would look like them:\n${avoid.map((k) => `- ${k}`).join('\n')}` : '';
     const photo = hasPhoto ? '\n\nThe builder also added the real screenshot or photo you see. It is proof, and it beats anything you could make up, so FOUR of the six ideas make it the hero: cropped hard to the one part that matters, at least a third of the page, running edge to edge, with a dry line beside it. Leave out other people, their names and their messages. Never alter it, never set again in type what the picture already shows, and never claim what it does not show. Say in FORM exactly which part to crop to. Start KIND with PHOTO for these.' : '';
-    // Two sets of ideas at once: the best of twelve is much better than the best of six. One of them from the model that costs a tenth.
-    const drafts = inBoth((await Promise.allSettled([THINKERS, ['glm5.3-flash']].map((models) => write(hasPhoto ? ['glm5.3-flash'] : models, `${ideasFor(input)}${photo}${taken}`, facts(input), readIdeas, { ...QUICK, picture: input.photo })))).flatMap((s) => s.value ?? []), input.mix);
+    // Two sets of ideas at once: the best of twelve is much better than the best of six. Both from the quick model.
+    const drafts = inBoth((await Promise.allSettled([0, 1].map(() => write(hasPhoto ? ['glm5.3-flash'] : THINKERS, `${ideasFor(input)}${photo}${taken}`, facts(input), readIdeas, { ...QUICK, picture: input.photo })))).flatMap((s) => s.value ?? []), input.mix);
     if (!drafts.length) continue;
     const all = await checkFacts(input, drafts).catch(() => drafts);
     if (!all.length) continue;
@@ -279,7 +283,7 @@ Answer with only the JSON.`, `FACTS\n${facts(input)}\n\nIDEA\n${direction(idea)}
 }
 
 /** Looks at how the post really came out and corrects it, or changes it the way the person asked. */
-export const redesign = (input, idea, { poster, picture, faults, wish, hasPhoto = false }) => write(['glm5.3-flash', 'gemma4'], `You are the design director. You see how a social post really looks, and you get its layers.
+export const redesign = (input, idea, { poster, picture, faults, wish, hasPhoto = false }) => write(FIXERS, `You are the design director. You see how a social post really looks, and you get its layers.
 ${wish ? 'The builder asked for a change. Do exactly that, keep everything else, and fix the measured faults.' : 'Fix every fault. Then make it simpler and cleaner if it needs it: fewer pieces, clearer edges, better space. Keep the idea, the words and the mood.'}
 ${brief(input, idea, hasPhoto)}
 Answer with only the complete JSON of the corrected post.`, `FACTS\n${facts(input)}\n\nIDEA\n${direction(idea)}\n\nFAULTS\n${faults.join('\n') || 'none'}${wish ? `\n\nTHE BUILDER ASKED FOR\n${wish}` : ''}\n\nLAYERS\n${JSON.stringify(poster)}`, (a) => settle(readPoster(a, hasPhoto), wish ? { mood: 'loud' } : idea), { ...DRAWING, picture });

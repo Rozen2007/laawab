@@ -1,5 +1,5 @@
 // Tells a story with several steps as a few slides to swipe through. The finished post is the first one, and the rest are laid out to belong to it.
-import { DRAWERS, facts, IGNORE, JUDGES, mixOf, QUICK, THINKERS, voiceOf } from './brief.js';
+import { DRAWERS, facts, FIXERS, IGNORE, JUDGES, mixOf, QUICK, THINKERS, voiceOf } from './brief.js';
 import { faceList, LAYERS, PHOTO } from './designer.js';
 import { cleanPoster, readJson, wordsIn } from './poster.js';
 import { write } from './sarvam.js';
@@ -36,7 +36,7 @@ Answer with only one row for each slide after the first, in this format:
 BIG WORDS | SMALL LINE | LAYOUT`;
   const given = `WHAT THE BUILDER TOLD US\n${facts(input)}\n\nSLIDE 1, ALREADY MADE\nBIG WORDS: ${idea.line}\nSMALL LINE: ${idea.small}\nLOOK: ${idea.form} ${idea.look}`;
   const read = (a, words) => { const all = readSlides(a, words), rest = all.filter((s) => !same(s.big, idea.line)); if (all.length && rest.length < 2) throw new Error('The slides only repeat the post.'); return rest; }; // slide 1 comes back as slide 2 now and then
-  const slides = await write([THINKERS[0], ...THINKERS], system, given, (a) => read(a, 18), { effort: 'low', timeoutMs: 80_000 });
+  const slides = await write(THINKERS, system, given, (a) => read(a, 18), { effort: 'low', timeoutMs: 80_000 });
   if (!slides.length) return slides;
   const edited = await write(JUDGES, `You are the editor of a carousel. You get everything the builder told us, slide 1, and the slides after it. Return those slides, corrected:
 - Go slide by slide and ask: which words of theirs is this from? Take out every number, time, person, reply, result, feeling, reason or lesson they did not tell us. Irony about something they did say is fine.
@@ -105,6 +105,6 @@ export const drawSlides = (input, slides, poster, hasPhoto) => write(DRAWERS, `$
 Answer with only this JSON, with exactly ${slides.length} slides, not slide 1: {"slides": [{"paper": "#hex", "layers": [...]}, ...]}`, `PRODUCT\n${input.name || '(no name given)'}\n\n${outline(slides, poster)}`, (a) => readDeck(a, slides.length, hasPhoto), { effort: 'low', maxTokens: 18_000, timeoutMs: 110_000 });
 
 /** Sees all slides side by side as they came out, and corrects them, or changes them as the person asked. */
-export const fixSlides = (slides, poster, { deck, picture, faults, wish, hasPhoto, mix }) => write(['glm5.3-flash', 'gemma4'], `${studio(hasPhoto, faceList(poster, mix))}
+export const fixSlides = (slides, poster, { deck, picture, faults, wish, hasPhoto, mix }) => write(FIXERS, `${studio(hasPhoto, faceList(poster, mix))}
 You see all slides side by side, with slide 1 on the left. ${wish ? 'The builder asked for a change. Do exactly that, also where it changes the words, keep everything else, and fix the measured faults.' : 'Fix the faults we measured. Then fix what a good designer would see at once: big words that could be much bigger, words that are missing, things that nearly line up, a slide that looks empty by mistake, two slides that look the same. Leave a slide that is good exactly as it is.'}
 Answer with only the complete JSON of your ${deck.length} slides, without slide 1: {"slides": [...]}`, `${outline(slides, poster)}\n\nFAULTS\n${faults.join('\n') || 'none measured'}${wish ? `\n\nTHE BUILDER ASKED FOR\n${wish}` : ''}\n\nYOUR SLIDES NOW\n${JSON.stringify({ slides: deck })}`, (a) => readDeck(a, deck.length, hasPhoto), { effort: 'low', maxTokens: 18_000, timeoutMs: 100_000, picture });

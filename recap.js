@@ -36,7 +36,7 @@ and so on up to ${count}`;
 ${rules}
 ${voiceOf({ tone })}${IGNORE}
 ${format}`, given, read, { effort: 'low', timeoutMs: 80_000 });
-  return write(english ? JUDGES : THINKERS, `You are the script editor of a recap film. You get what the builder told us about each post, and one spoken line for each. Return the lines, corrected:
+  return write(JUDGES, `You are the script editor of a recap film. You get what the builder told us about each post, and one spoken line for each. Return the lines, corrected:
 - Go line by line and ask: which words of theirs is this from? Rewrite a line that says anything they did not, also a feeling, a reason or what it meant. Irony about something they did say is fine.
 - Rewrite a line that reads its post aloud, sounds translated or does not follow from the one before. If a line is right, copy it exactly.
 The rules the lines were written by:

@@ -1,5 +1,5 @@
 // Turns a finished post into a short film: a few spoken lines, one scene for each, in the post's own look, ending on the post itself.
-import { DRAWERS, facts, IGNORE, JUDGES, QUICK, THINKERS, voiceOf } from './brief.js';
+import { DRAWERS, facts, FIXERS, IGNORE, JUDGES, QUICK, THINKERS, voiceOf } from './brief.js';
 import { faceList, LAYERS, PHOTO } from './designer.js';
 import { LANGUAGES, mixed } from './languages.js';
 import { cleanLayer, readJson } from './poster.js';
@@ -66,8 +66,7 @@ Answer with only one row for each line, in this format:
 the line in English | the same line as it is spoken: ${spokenIn(language)} | SCREEN`;
   const given = `WHAT THE BUILDER TOLD US\n${facts(input)}\n\nTHE FINISHED POST\nBIG WORDS: ${idea.line}\nSMALL LINE: ${idea.small}\nLOOK: ${idea.form} ${idea.look}`;
   const lines = await write(THINKERS, system, given, sayable(language), { effort: 'low', timeoutMs: 80_000 });
-  // English is checked by the quick model. Other languages need the better writer's ear.
-  return write(LANGUAGES[language].letters ? THINKERS : JUDGES, `You are the script editor of a very short film. You get everything the builder told us and the lines. Return the lines, corrected:
+  return write(JUDGES, `You are the script editor of a very short film. You get everything the builder told us and the lines. Return the lines, corrected:
 - Go line by line and ask: which words of theirs is this from? Rewrite a line that says anything they did not: a number, a time, a person, a reply, a result, but also a feeling, a reason, or what it meant to them. "One yes was all it took" is such a line when they only said that one person answered. Irony about something they did say, and treating the app as if it had a will, are fine.
 - Each line is a natural spoken sentence, and follows from the one before it.
 - If a line is about something else that happened, and not about what is in the post, cut it.
@@ -132,6 +131,6 @@ export async function drawScenes(input, lines, poster, hasPhoto) {
 }
 
 /** Sees all scenes side by side as they came out, and corrects them. */
-export const fixScenes = (lines, poster, { scenes, picture, faults, hasPhoto, mix }) => write(['glm5.3-flash', 'gemma4'], `${studio(hasPhoto, faceList(poster, mix))}
+export const fixScenes = (lines, poster, { scenes, picture, faults, hasPhoto, mix }) => write(FIXERS, `${studio(hasPhoto, faceList(poster, mix))}
 You see the end of every scene side by side, in order, with the finished post last. Fix the faults we measured. Then fix what a good designer would see at once: a main word that could be much bigger, a scene that looks empty by mistake or cluttered, two scenes that look the same, and any shape that is a drawing of something or means nothing, which goes. Leave a scene that is good exactly as it is, with its ids.
 Answer with only the complete JSON of all ${scenes.length} scenes without the finished post: {"scenes": [...]}`, `${storyboard(lines, poster)}\n\nFAULTS\n${faults.join('\n') || 'none measured'}\n\nSCENES\n${JSON.stringify({ scenes })}`, (a) => readScenes(a, scenes.length, hasPhoto), { effort: 'low', maxTokens: 16_000, timeoutMs: 100_000, picture });
