@@ -18,18 +18,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) docu
 /** Only the newest good news stays, so that notes never pile up over the page. */
 const clear = () => box.querySelectorAll('.ready').forEach((n) => n.remove());
 
-/** Shows that something is being made. Returns what to call when it is ready, with where it is on the page, or with nothing if there is nothing to tell. */
+/** Shows that something is being made. Returns what to call when it is ready, with where it is on the page, or with nothing if there is nothing to tell. Its `say` changes the words until then. */
 export function making(text) {
   const note = document.createElement('div'), words = document.createElement('p');
   clear(); note.className = 'note'; words.textContent = text; note.append(words); box.append(note);
   if (globalThis.Notification?.permission === 'default') note.append(button('Tell me if I leave this tab', async (e) => { const ask = e.target; await Notification.requestPermission(); ask.remove(); }));
-  return (ready, where) => {
+  const end = (ready, where) => {
     if (!ready) return note.remove();
     clear(); note.classList.add('ready'); words.textContent = ready;
     note.replaceChildren(words, button('Show me', () => { note.remove(); show(where); }), Object.assign(button('×', () => note.remove()), { ariaLabel: 'Close' }));
     box.append(note); callBack(ready);
     if (inView(where) && !document.hidden) setTimeout(() => note.remove(), 6000); // they are already looking at it
   };
+  return Object.assign(end, { say: (now) => { words.textContent = now; } });
 }
 
 /** A job that takes a while, started from a button. It returns true once there is something to see. */

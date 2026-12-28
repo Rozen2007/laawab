@@ -102,6 +102,11 @@ async function ideas() {
   hush(); const mine = ++round, end = making('Finding ideas in your story');
   try { await design(mine, end); } finally { end(); }
 }
+/** How far the posts are, so that people know whether to wait. Empty once there is nothing left to wait for. */
+function progress(ready, dropped, of) {
+  const left = of - ready - dropped;
+  return left && `${ready} of ${of} ready${dropped ? `, ${dropped} dropped` : ''}. ${left === 1 ? 'One more is' : `${left} more are`} coming.`;
+}
 async function design(mine, end) {
   $('pick').hidden = $('result').hidden = true;
   say('findStatus', 'Listening to how you talk');
@@ -124,13 +129,21 @@ async function design(mine, end) {
   $('ideas').replaceChildren(...cards.map((c) => c.card));
   open('pick');
   end(); const drawn = making('Designing your posts');
-  let first = true;
-  for (const c of cards) c.done.then((d) => { if (d?.good && first && mine === round) { first = false; making('')('Your first post is ready. The others are still coming.', 'pick'); } });
+  let ready = 0, dropped = 0;
+  for (const c of cards) c.done.then((d) => {
+    if (mine !== round) return;
+    if (d?.good) ready++; else dropped++;
+    const now = progress(ready, dropped, cards.length);
+    if (!now) return;
+    drawn.say(now); say('pickStatus', now);
+    if (d?.good && ready === 1) making('')('Your first post is ready.', 'pick');
+  });
   // Nobody should leave with nothing. If none was good enough, show the least bad one and say what is wrong with it.
   const all = (await Promise.all(cards.map((c) => c.done))).filter(Boolean);
   if (mine !== round) return drawn();
   const good = all.filter((c) => c.good).length;
-  if (good) return drawn(good > 1 ? `All ${good} posts are ready. Pick the one you like.` : 'Your post is ready.', 'pick');
+  say('pickStatus', '');
+  if (good) return drawn(good > 1 ? `${good < cards.length ? '' : 'All '}${good} posts are ready. Pick the one you like.` : 'Your post is ready.', 'pick');
   const best = all.sort((a, b) => a.made.wrong - b.made.wrong)[0];
   if (best) best.put(best.made);
   drawn(best ? 'I made one post, but it needs a look.' : 'None of the posts worked. Here is why.', 'pick');
