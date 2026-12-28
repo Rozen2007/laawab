@@ -1,4 +1,5 @@
 // One post and its captions, from one person's own story.
+import { hearIt, hush, outLoud, setOutLoud, tell, wake } from './aloud.js';
 import { hearing } from './hearing.js';
 import { board, Film, mend } from './film.js';
 import { canvas, jpeg, loadFonts, render, resize } from './paint.js';
@@ -98,7 +99,7 @@ async function hearThem() {
   heard = said; $('tone').value = tone;
 }
 async function ideas() {
-  const mine = ++round, end = making('Finding ideas in your story');
+  hush(); const mine = ++round, end = making('Finding ideas in your story');
   try { await design(mine, end); } finally { end(); }
 }
 async function design(mine, end) {
@@ -136,13 +137,19 @@ async function design(mine, end) {
   say('pickStatus', best ? `None of these came out right. This is the closest. ${problems(best.made)[0] ?? ''}` : 'None of these worked. Try three new ideas, or add one more detail to your story.', true);
 }
 
+const YOURS = 'Your turn. Tap and talk, or type.';
 press('next', 'nextStatus', async () => {
+  hush(); if (outLoud()) wake(); // while we are still in their tap
   say('nextStatus', 'Reading it');
   const { question, shown } = await api('question', { ...material(), ...withPhoto() });
   if (photo) photo.shown = shown;
   say('nextStatus', ''); $('question').textContent = question; $('answer').value = '';
-  open('one'); $('answer').focus({ preventScroll: true });
+  $('askAloud').checked = outLoud(); say('hearStatus', '');
+  open('one'); $($('askAloud').checked ? 'mic2' : 'answer').focus({ preventScroll: true }); // no keyboard over the page for somebody who talks
+  if ($('askAloud').checked) tell('hear', 'hearStatus', question, $('mix').value, YOURS);
 });
+hearIt('hear', 'hearStatus', () => ({ text: $('question').textContent, mix: $('mix').value }), YOURS);
+$('askAloud').onchange = () => { setOutLoud($('askAloud').checked); if (!$('askAloud').checked) hush(); else if ($('hear').textContent === 'Hear it') $('hear').click(); };
 press('find', 'findStatus', ideas);
 press('again', 'findStatus', ideas);
 
@@ -419,7 +426,8 @@ function askOwed(outcome) {
   for (const b of document.querySelectorAll('[data-outcome]')) b.setAttribute('aria-pressed', b.dataset.outcome === owed.outcome);
   $('ask').textContent = ASK[owed.outcome] ?? 'What happened since?';
 }
-for (const b of document.querySelectorAll('[data-outcome]')) b.onclick = () => askOwed(b.dataset.outcome);
+for (const b of document.querySelectorAll('[data-outcome]')) b.onclick = () => { hush(); askOwed(b.dataset.outcome); };
+hearIt('hearOwed', 'owedStatus', () => ({ text: `You promised: ${$('owedWhat').textContent} How did it go?`, mix: $('mix').value }), 'Pick one, then tell me what happened.');
 
 // Where the last post stopped. Somebody who comes back is asked what happened since.
 const born = Date.now();
@@ -459,4 +467,4 @@ record('mic4', 'mic4Status', 'Checking it', async (wav) => {
   for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
   mine = { mine: btoa(s), proof }; say('mic4Status', 'Got it. Your films now speak in your voice until you close this page.');
 }, { most: 14.5 });
-for (const id of ['next', 'mic', 'fetch']) $(id).disabled = !hello?.live;
+for (const id of ['next', 'mic', 'fetch', 'hearOwed']) $(id).disabled = !hello?.live;

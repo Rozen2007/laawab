@@ -44,6 +44,7 @@ export function record(button, status, busy, use, options) {
   $(button).onclick = async () => {
     if ($(button).dataset.state === 'listening') return recorder.stop();
     if (document.querySelector('.mic:not([data-state=idle])')) return;
+    document.dispatchEvent(new Event('microphone'));
     label('thinking', 'One moment');
     try {
       mic ??= new AudioContext();
@@ -53,7 +54,7 @@ export function record(button, status, busy, use, options) {
       const wav = await recorder.record((level) => $(button).style.setProperty('--level', level), options);
       if (!wav) return say(status, "I didn't hear anything. Try again, a little closer.");
       label('thinking', busy);
-      await use(wav);
+      await use(wav); $(button).dataset.used = 'yes';
     } catch (err) {
       say(status, err.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page in your browser’s settings.' : err.message, true);
     } finally { label('idle', idle); }

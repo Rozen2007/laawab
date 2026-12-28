@@ -30,6 +30,7 @@
       <div id="owed" hidden>
         <p>You promised: <b id="owedWhat"></b> How did it go?</p>
         <div class="row" role="group" aria-label="What came of your promise"><button data-outcome="kept">I did it</button><button data-outcome="open">Not yet</button><button data-outcome="wrong">It went wrong</button></div>
+        <div class="row"><button id="hearOwed">Hear it</button></div><p class="status" id="owedStatus" role="status"></p>
       </div>
       <div id="goalHome"><div id="goal">
         <label>My resolution<select id="goalPick"><option value="1">1 post a week</option><option value="2">2 posts a week</option><option value="3">3 posts a week</option><option value="5">5 posts a week</option><option value="7">A post every day</option></select></label>
@@ -90,6 +91,8 @@
   <section id="one" hidden>
     <p>One question, to find the detail that makes this post yours.</p>
     <label for="answer" id="question"></label>
+    <div class="row"><button id="hear" class="quiet">Hear it</button><label class="tick"><input id="askAloud" type="checkbox">Always ask out loud</label></div>
+    <p class="status" id="hearStatus" role="status"></p>
     <textarea id="answer" rows="3" maxlength="1000"></textarea>
     <div class="talk"><button id="mic2" class="mic" data-state="idle"><span></span>Tap and talk</button><p class="status" id="mic2Status" role="status">The odd little details make the post.</p></div>
     <label class="short">Words on the post<select id="mix"><option value="">The way I told it</option></select></label>
