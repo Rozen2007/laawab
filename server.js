@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
+import { forVoice } from './aloud.js';
 import { askOne, design, findIdeas, inventedNumbers, MOODS, nameMarks, readPicture, redesign, review } from './designer.js';
 import { OUTCOMES } from './brief.js';
 import { drawSlides, dropStrays, fixSlides, lostWords, writeSlides } from './carousel.js';
@@ -8,7 +9,7 @@ import { dub, DUB_LANGUAGES, forDub, LONGEST } from './dub.js';
 import { cleanScene, drawScenes, fixScenes, lastScene, NARRATORS, voiceFor, writeLines } from './film.js';
 import { FACES, fontsFor } from './fonts.js';
 import { commitsSince, repoOf } from './github.js';
-import { LABELS, LANGUAGES } from './languages.js';
+import { LABELS, LANGUAGES, spokenAs } from './languages.js';
 import { addressOf, tooDear, use } from './limits.js';
 import { looksLike, lookOf } from './looks.js';
 import { cost, dubbed, listen, speak, speakLike } from './sarvam.js';
@@ -116,6 +117,15 @@ const routes = {
     spend(req, 'calls');
     const shown = given.photo ? await readPicture(given.photo).catch(() => '') : '';
     return { question: await askOne({ ...given, shown }), shown };
+  },
+
+  /** A question in Laawab's own voice. */
+  async 'POST /api/aloud'({ req }) {
+    const input = await bodyJson(req), question = text(input.text, 260);
+    if (question.length < 3) throw new HttpError(400, 'There is nothing to say yet.');
+    spend(req, 'voices');
+    const spelled = await forVoice(question), language = spokenAs(spelled, input.mix);
+    return { audio: await speak(spelled, language, voiceFor('warm', language)) };
   },
 
   /** How this person talks, in a few sentences they can read and change. */

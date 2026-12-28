@@ -19,6 +19,8 @@ const { cleanPoster, readPoster } = await import('../poster.js');
 const { pieces, sentences, withSubject } = await import('../writer.js');
 const { endWith, reminder, week } = await import('../public/promise.js');
 const { readPromise, rowsOf } = await import('../promise.js');
+const { typedHindi } = await import('../aloud.js');
+const { spokenAs } = await import('../languages.js');
 const { repoOf } = await import('../github.js');
 let base, stub, github;
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
@@ -102,7 +104,8 @@ test('asks which pieces of a screenshot are people', async () => {
 
 test('asks one question, replaces ideas that were used before, repairs facts, and designs', async () => {
   const mine = { ...story, answer: 'My mother was awake.' };
-  assert.equal((await (await post('/api/question', story)).json()).question, 'Who else was awake when the bracket broke?');
+  const asked = await (await post('/api/question', story)).json();
+  assert.equal(asked.question, 'Who else was awake when the bracket broke?');
   await store.usePicture('a tin full of bells');
   const { ideas } = await (await post('/api/ideas', mine)).json();
   assert.equal(ideas.length, 3); assert.ok(!ideas.some((i) => i.kind === 'a tin full of bells'));
@@ -359,4 +362,13 @@ test('puts the promise before the tags, takes an old one out, and into a calenda
 test('counts the posts of this week from Monday', () => {
   const at = (d) => new Date(2026, 11, d, 12).getTime(); // the 21st is a Monday
   assert.deepEqual(week([{ at: at(20) }, { at: at(21) }, { at: at(27) }, { at: at(27) }, { at: at(28) }], at(27)), [1, 0, 0, 0, 0, 0, 2]);
+});
+
+test('asks its question out loud, in letters and a voice that fit', async () => {
+  const from = seen.length, said = await post('/api/aloud', { text: 'पूरी bus में कौन जागा?', mix: 'mr-IN' });
+  assert.equal(said.status, 200); assert.equal((await said.json()).audio, 'bXAz');
+  const { body } = seen.slice(from).find((s) => s.body?.speaker);
+  assert.equal(body.language_code, 'mr-IN'); assert.equal(spokenAs('क्या हुआ?', ''), 'hi-IN'); assert.equal(spokenAs('Who woke up?', 'ta-IN'), 'en-IN');
+  assert.ok(typedHindi('Jab bus ruki, tab aapne kya kiya?')); assert.ok(!typedHindi('What did the main driver say to you?')); assert.ok(!typedHindi('तब driver ने kya bola, aur tha?'));
+  assert.equal((await post('/api/aloud', { text: '' })).status, 400);
 });

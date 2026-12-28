@@ -11,6 +11,13 @@ const SCRIPTS = [...new Set(Object.values(LANGUAGES).flatMap((l) => l.letters ??
 /** The Indian scripts that appear in a text. */
 export const scriptsIn = (text) => SCRIPTS.filter(([, letter]) => letter.test(text)).map(([script]) => script);
 
+/** The language to say a text in, by its letters. Two languages can share theirs, so `likely` decides if it fits. */
+export function spokenAs(text, likely) {
+  const [script] = scriptsIn(text);
+  if (!script) return 'en-IN';
+  return LANGUAGES[likely]?.letters === script ? likely : Object.keys(LANGUAGES).find((id) => LANGUAGES[id].letters === script);
+}
+
 /** For a writer: how the mix sounds, and how it is written. */
 export function mixed(language) {
   const { name, letters } = LANGUAGES[language];

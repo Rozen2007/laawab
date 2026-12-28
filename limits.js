@@ -5,9 +5,10 @@ const DEFAULTS = {
   calls: { all: 600, each: 90 }, // questions, ideas, checks, captions, recordings
   pictures: { all: 300, each: 45 }, // posts and film scenes laid out or corrected
   dubs: { all: 5, each: 2 }, // about 9 rupees each
+  voices: { all: 120, each: 12 }, // questions asked out loud, about 0.3 rupees each
   films: { all: 100, each: 12 }, // scripts and voices: two for each film
 };
-const NAMES = { calls: 'CALL', pictures: 'PICTURE', films: 'FILM', dubs: 'DUB' };
+const NAMES = { calls: 'CALL', pictures: 'PICTURE', voices: 'VOICE', films: 'FILM', dubs: 'DUB' };
 const limit = (kind, who) => Number(process.env[`${who === 'all' ? 'DAILY' : 'VISITOR'}_${NAMES[kind]}_LIMIT`] || DEFAULTS[kind][who]);
 
 let day = '', salt, counts, dearDay = '', before = 0;
