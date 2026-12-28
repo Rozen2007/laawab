@@ -6,9 +6,9 @@ Your build is a series. Laawab writes the next episode.
 
 **[Try it live](https://laawab.onrender.com/)**. Press "See a finished one" to look at a whole run without typing or waiting.
 
-[![A tour of the app, from one story to a post, a film, a carousel and a recap. Click to watch it with sound](docs/demo.gif)](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@83195b69279555090b7f96aec03ef4218032085d/docs/demo.mp4)
+[![A tour of the app, from one story to a post, a film, a carousel and a recap. Click to watch it with sound](docs/demo.gif)](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@31b28bd4bb2fb8f0dea31a3953549e9a3f786a1c/docs/demo.mp4)
 
-**[▶ Watch the demo with sound](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@83195b69279555090b7f96aec03ef4218032085d/docs/demo.mp4)**, a narrated tour of everything it does, in 73 seconds. The bus alarm is an example story, and the posts, films and captions are what Laawab really made from it. The waiting is cut.
+**[▶ Watch the demo with sound](https://cdn.jsdelivr.net/gh/Rozen2007/laawab@31b28bd4bb2fb8f0dea31a3953549e9a3f786a1c/docs/demo.mp4)**, a narrated tour of everything it does, in 90 seconds. The bus alarm is an example story, and the posts, films and captions are what Laawab really made from it. The waiting is cut.
 
 | What Laawab does | What’s new in it |
 |---|---|
