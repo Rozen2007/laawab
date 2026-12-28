@@ -100,6 +100,12 @@ A post is data, never code. `poster.js` lets in only numbers, colours, words, si
 
 Names and profile pictures in a screenshot are covered before anything is made from it. Your browser finds the separate pieces, a model says which of them are people, and your browser paints over those. Tap a bar to uncover it, such as your own name, or drag to cover more. It can miss one, so look before you go on.
 
+## It asks you out loud
+
+Tell your story by talking and Laawab talks back: Bulbul reads its question to you, and you tap once to answer. If you typed, it stays quiet and there is a "Hear it" button. "Always ask out loud" turns the voice on or off for good, and starting to record silences it, so it never hears itself. When you come back after a promise, "Hear it" asks you how that went.
+
+Many people type Hindi in English letters, and a voice stumbles over that. So `aloud.js` first has GLM 5.3 Flash respell those words, "tab driver ne kya bola" as "तब driver ने क्या बोला". It works for Hindi only: other languages in English letters are read as they are.
+
 ## The film
 
 ![Moments from four films](films.jpg)
@@ -177,6 +183,7 @@ The server stops at a number of posts, films and checks a day, for each visitor 
 | A film with a voice | ₹1.8 | about ₹1 | about ₹0.8 |
 | A carousel | ₹1.6 | ₹0.4 to 0.7 | ₹0.3 to 0.5 |
 | A caption in another language | | about ₹0.3 | about ₹0.3, and nothing the second time |
+| A question asked out loud | | | about ₹0.2 to 0.3, and nothing the second time |
 | Dubbing a film | | ₹7 to 9 | ₹7 to 9 |
 
 How the cost came down:

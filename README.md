@@ -57,6 +57,7 @@ The name is *bawaal*, which means chaos, read backwards. Built for the Sarvam Ye
 | | |
 |---|---|
 | **A post** | Tell it what happened, answer one question, and pick from three designs. Change it by talking: "make it blue". |
+| **A conversation** | Tell it by talking, and Laawab asks its question out loud. You answer the same way. |
 | **A short film** | A voice tells the story and the words act it out. English, Hindi and nine more languages. |
 | **A dub** | The same film in another language, in the same voice. |
 | **A carousel** | Three to five slides, if your story has steps. Saved as a PDF for LinkedIn or as pictures for X. |
@@ -75,7 +76,7 @@ Every model in Laawab runs on Sarvam AI. No other AI provider is used.
 | Sarvam product | What it does in Laawab | Code | Run with the real API |
 |---|---|---|---|
 | **Saaras v4**, speech to text | You tell your story, answer the question and ask for changes by talking, in your own mix of languages | `sarvam.js`, `listen` | Yes |
-| **Bulbul v3**, text to speech | Speaks the films, in English, Hindi and nine more Indian languages | `sarvam.js`, `speak` | Yes |
+| **Bulbul v3**, text to speech | Speaks the films, and asks you its question out loud, in English, Hindi and nine more Indian languages | `sarvam.js`, `speak`, `aloud.js` | Yes |
 | **Token Factory**: GLM 5.3 | Steps in for ideas, films, slides and layouts when GLM 5.3 Flash fails twice | `designer.js`, `film.js`, `carousel.js` | Yes |
 | **Token Factory**: GLM 5.3 Flash | Has the ideas, writes the words of the films and slides, lays out the posts, scenes and slides, asks the question, reads your screenshot, finds the names in it, checks facts, looks at finished posts and corrects them, hears how you talk, writes and checks the captions | `designer.js`, `writer.js` | Yes |
 | **Token Factory**: DeepSeek V4.1 Flash, Gemma 4 | Step in when another model does not answer | `writer.js`, `designer.js` | Yes |
