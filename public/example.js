@@ -29,27 +29,30 @@ async function show() {
     caption('en-IN');
     hearing($('exampleHeard'), { 'en-IN': 'English', 'ta-IN': 'Dubbed into Tamil' }, 'en-IN', (language) => { films.exampleFilm?.stop(); delete films.exampleFilm; dub = language; });
     run = got;
+    for (const [canvas, given] of Object.entries(shown)) ready(canvas, given()).then((f) => { if (!f.halt) f.draw(f.length); }, () => {}); // an empty box would look broken. If it fails, playing says why
   }
   $('example').hidden = false; say('exampleStatus', 'It is below. Scroll down.');
   $('example').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 press('showExample', 'exampleStatus', show);
 
-const films = {}; // the players, once they have been started
+const films = {}; // the players, once they have been loaded
+const shown = { exampleFilm: () => ({ ...run.film, dub: run.dubs[dub] }), exampleRecap: () => run.recap };
+async function ready(canvas, given) { const f = new Film($(canvas)); await f.load(given); films[canvas] ??= f; return films[canvas]; }
 /** A button that plays one of the films, and stops the other. */
-function plays(button, canvas, status, given) {
+function plays(button, canvas, status) {
   $(button).onclick = async () => {
     const running = films[canvas]?.halt;
     Object.values(films).forEach((f) => f.stop());
     if (running) return;
     try {
-      if (!films[canvas]) { const f = new Film($(canvas)); await f.load(given()); films[canvas] = f; }
+      if (!films[canvas]) await ready(canvas, shown[canvas]());
       $(button).textContent = 'Stop';
       await films[canvas].play();
     } catch (err) { delete films[canvas]; say(status, `The film did not play. ${err.message}`, true); } finally { $(button).textContent = 'Play with sound'; }
   };
 }
-plays('playExample', 'exampleFilm', 'exampleFilmStatus', () => ({ ...run.film, dub: run.dubs[dub] }));
-plays('playRecap', 'exampleRecap', 'exampleRecapStatus', () => run.recap);
+plays('playExample', 'exampleFilm', 'exampleFilmStatus');
+plays('playRecap', 'exampleRecap', 'exampleRecapStatus');
 /** Puts the story of the example in the box, so that somebody without one can see it made afresh. */
 export const useExample = (then) => { $('useExample').onclick = () => { Object.values(films).forEach((f) => f.stop()); then(run); }; };

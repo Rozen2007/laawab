@@ -49,7 +49,7 @@
     <p class="status" id="photoStatus" role="status"></p>
     <details><summary>Add your commits</summary>
       <p>They remember what you forgot. The repo has to be public.</p>
-      <div class="pair"><label>GitHub repo<input id="repo" placeholder="github.com/you/project" autocomplete="off" spellcheck="false"></label><label>From<select id="since"><option value="0">Today</option><option value="2">The last 3 days</option><option value="6">The last 7 days</option></select></label></div>
+      <div class="pair"><label>GitHub repo<input id="repo" placeholder="github.com/you/app" autocomplete="off" spellcheck="false"></label><label>From<select id="since"><option value="0">Today</option><option value="2">The last 3 days</option><option value="6">The last 7 days</option></select></label></div>
       <button id="fetch" class="quiet">Get my commits</button>
       <p class="status" id="gitStatus" role="status"></p>
       <div id="commits"></div>
@@ -125,7 +125,7 @@
           <li><button data-go="deckPart">Carousel</button> Your story as slides to swipe through.</li>
         </ul>
         <label for="wish">What should change?</label>
-        <input id="wish" maxlength="400" placeholder="Make it blue. Shorter first line." autocomplete="off">
+        <input id="wish" maxlength="400" placeholder="Make it blue." autocomplete="off">
         <div class="talk"><button id="mic3" class="mic" data-state="idle"><span></span>Say it</button><p class="status" id="mic3Status" role="status"></p></div>
         <div class="row"><button id="change">Change it</button><button id="undo" class="quiet" hidden>Undo</button></div>
         <p class="status" id="changeStatus" role="status"></p>
@@ -158,7 +158,7 @@
     <h2 id="promisePart">Promise the next episode</h2>
         <p>End your post on what you’ll do next. When you come back, I ask how it went, and that is your next post.</p>
         <label for="promised">What will you do next?</label>
-        <input id="promised" maxlength="200" placeholder="Teach it the difference between a bell and a coin." autocomplete="off">
+        <input id="promised" maxlength="200" placeholder="Tell bells from coins." autocomplete="off">
         <div class="talk"><button id="mic5" class="mic" data-state="idle"><span></span>Say it</button><p class="status" id="mic5Status" role="status"></p></div>
         <button id="promise" class="big">Promise it</button>
         <p class="status" id="promiseStatus" role="status">It goes at the end of your captions, and on a second picture.</p>
@@ -203,7 +203,7 @@
         <div id="deckBox" hidden>
           <div id="deck" tabindex="0" aria-label="Your slides, side by side"></div>
           <label for="deckWish">What should change?</label>
-          <input id="deckWish" maxlength="400" placeholder="Slide 3: say “for three hours”." autocomplete="off">
+          <input id="deckWish" maxlength="400" placeholder="Slide 3: shorter." autocomplete="off">
           <div class="row"><button id="deckChange">Change it</button><button id="deckUndo" class="quiet" hidden>Undo</button></div>
           <div class="row"><button id="deckPdf">Save for LinkedIn</button><button id="deckPictures" class="quiet">Save the pictures for X</button></div>
           <p class="status" id="deckSaved" role="status"></p>
