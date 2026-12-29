@@ -1,5 +1,6 @@
 // What the page is made of: talking, typing, commits, and calls to our own server.
 import { Recorder } from './recorder.js';
+import { commitsUrl, pickCommits, repoOf } from './commits.js';
 
 const $ = (id) => document.getElementById(id);
 export const say = (id, text, bad = false) => { $(id).textContent = text; $(id).classList.toggle('bad', bad); };
@@ -8,7 +9,7 @@ export async function api(path, body, headers) {
   const wav = body instanceof Blob;
   const res = await fetch(`api/${path}`, body && { method: 'POST', headers: { 'Content-Type': wav ? 'audio/wav' : 'application/json', ...headers }, body: wav ? body : JSON.stringify(body) });
   const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(out.error || 'Something went wrong. Please try again.');
+  if (!res.ok) throw Object.assign(new Error(out.error || 'Something went wrong. Please try again.'), { status: res.status });
   return out;
 }
 
@@ -62,11 +63,20 @@ export function record(button, status, busy, use, options) {
 }
 
 const when = new Intl.DateTimeFormat('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+/** Our server shares its address with others, so GitHub may turn it away. Then the page asks GitHub itself, from the visitor's own address. */
+async function commitsOf(given, since) {
+  try { return await api('commits', { repo: given, since }); } catch (err) {
+    if (err.status !== 429 || !repoOf(given)) throw err;
+    const res = await fetch(commitsUrl(repoOf(given), since), { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!res?.ok) throw res?.status === 404 ? new Error('I could not find that repo. It has to be public.') : err;
+    return { commits: pickCommits(await res.json()) };
+  }
+}
 export function readCommits() {
   press('fetch', 'gitStatus', async () => {
     say('gitStatus', 'Asking GitHub'); $('commits').replaceChildren();
     const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - Number($('since').value));
-    const { commits } = await api('commits', { repo: $('repo').value, since: from.toISOString() });
+    const { commits } = await commitsOf($('repo').value, from.toISOString());
     $('commits').append(...commits.map((c) => {
       const row = document.createElement('label'), tick = document.createElement('input'), at = document.createElement('b'), words = document.createElement('span');
       tick.type = 'checkbox'; tick.checked = true; at.textContent = when.format(new Date(c.at)); words.textContent = c.text;
